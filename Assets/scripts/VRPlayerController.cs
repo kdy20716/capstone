@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.XR.Interaction.Toolkit.Inputs.Haptics;
 using System.Collections;
+using System.Collections.Generic;
 
 public class VRPlayerController : MonoBehaviour
 {
@@ -58,7 +59,18 @@ public class VRPlayerController : MonoBehaviour
 
     [Header("Power Shot & Tracking Camera")]
     public float powerShotTimeScale = 0.22f;
+    [Tooltip("파워샷 공의 게임 내 비행시간(초). 일반 샷은 최소 0.58초")]
+    public float powerShotFlightTime = 0.38f;
+    [Tooltip("파워샷이 네트 위를 지나는 여유 높이(m). 일반 샷은 netClearance(0.5m) 사용")]
+    public float powerShotNetClearance = 0.15f;
+    [Tooltip("파워샷 후 상대가 받아칠 때까지 카메라가 공을 따라감 (VR 멀미가 심하면 끄기)")]
+    public bool powerShotFollowCamera = true;
+    [Tooltip("파워샷 슬로모션 유지 시간(현실 초). 이후에는 정상 속도로 공을 계속 추적")]
+    public float powerShotSlowMoDuration = 0.65f;
+    [Tooltip("공 추적 최대 시간(현실 초). 안전장치")]
+    public float powerShotMaxFollowTime = 4.0f;
     private bool isPowerShotActive = false;
+    private float hitGraceUntil = -10f; // 카메라 복귀 직후 손 위치 급변으로 인한 오타격 방지
     private Coroutine activePowerShotCoroutine;
     private Vector2 originalGaugePos;
     private GameObject racketSparkObj;
@@ -281,8 +293,20 @@ public class VRPlayerController : MonoBehaviour
         tossAction = new InputActionProperty(tossAct);
     }
 
+    private bool IsHitBlockedByPowerCamera()
+    {
+        return isPowerShotActive || Time.unscaledTime < hitGraceUntil;
+    }
+
+    private bool IsInputLockedByMenu()
+    {
+        return GameManager.Instance != null && GameManager.Instance.IsGameplayInputLocked;
+    }
+
     private bool WasTriggerOrSwingPressedThisFrame()
     {
+        // Play/Resume 버튼을 누른 그 트리거 입력이 바로 서브 토스·스윙으로 처리되지 않도록 막음
+        if (IsInputLockedByMenu()) return false;
         if (tossAction.action != null && tossAction.action.WasPressedThisFrame())
             return true;
         if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
@@ -294,6 +318,7 @@ public class VRPlayerController : MonoBehaviour
 
     private bool WasSlidePressedThisFrame()
     {
+        if (IsInputLockedByMenu()) return false;
         if (slideAction.action != null && slideAction.action.WasPressedThisFrame())
             return true;
         if (Keyboard.current != null && (Keyboard.current.spaceKey.wasPressedThisFrame || Keyboard.current.leftShiftKey.wasPressedThisFrame))
@@ -351,7 +376,8 @@ public class VRPlayerController : MonoBehaviour
         if (cam == null || vrRightHand == null) return;
 
         // PC 마우스 조작 모드 지원: 마우스 이동에 따라 라켓의 위치를 자연스럽게 전방에 배치
-        if (Mouse.current != null)
+        // (실제 VR 컨트롤러나 XR 시뮬레이터 컨트롤러가 연결돼 있으면 손 위치를 덮어쓰지 않음)
+        if (Mouse.current != null && !XRTrackingInputFix.HasXRController)
         {
             Vector2 mousePos = Mouse.current.position.ReadValue();
             float normX = (mousePos.x / Mathf.Max(Screen.width, 1)) - 0.5f;
@@ -371,6 +397,7 @@ public class VRPlayerController : MonoBehaviour
     void HandleMovement(float moveX, float moveZ)
     {
         if (isSliding) return;
+        if (isPowerShotActive) return; // 파워샷 카메라 추적 중에는 이동 입력 무시
 
         Transform targetTf = (rigTransform != null) ? rigTransform : transform;
         Camera cam = Camera.main;
@@ -437,6 +464,9 @@ public class VRPlayerController : MonoBehaviour
 
     void HandleServeAndHit()
     {
+        // 파워샷 카메라 추적/복귀 중에는 리그가 공 근처를 날아다니므로 타격 판정을 하지 않음
+        if (IsHitBlockedByPowerCamera()) return;
+
         if (currentBall == null)
         {
             FindBall();
@@ -542,6 +572,7 @@ public class VRPlayerController : MonoBehaviour
             StopCoroutine(activePowerShotCoroutine);
             activePowerShotCoroutine = null;
         }
+        SetHandsAndRacketHidden(false);
         isPowerShotActive = false;
         isPostSlideSlowed = false;
         Time.timeScale = 1.0f;
@@ -599,6 +630,9 @@ public class VRPlayerController : MonoBehaviour
     public void ApplyHitVelocity()
     {
         if (currentBall == null) return;
+        // 득점 처리 중(다음 라운드 대기)·게임 종료·일시정지 상태에서는 멈춘 공을 다시 치지 않음
+        if (GameManager.Instance != null && !GameManager.Instance.CanHitBall) return;
+        if (IsHitBlockedByPowerCamera()) return;
 
         Rigidbody ballRb = currentBall.GetComponent<Rigidbody>();
         // 이미 적 코트로 날아가고 있는 공이면 중복 타격 방지
@@ -656,6 +690,8 @@ public class VRPlayerController : MonoBehaviour
         {
             currentBall.ActivateSuperSmashTrail(true);
         }
+        // 파워샷은 상대(AI)가 받아칠 수 없음 → 확정 득점
+        currentBall.SetPowerUnreturnable(isPowerShot);
 
         // 4. 휘두르는 방향(swingX)에 따른 상대 코트 착지 목표점 계산
         Vector3 targetPoint = CalculateTargetFromSwing(swingX, swingY, isPowerShot);
@@ -673,7 +709,10 @@ public class VRPlayerController : MonoBehaviour
         {
             currentBall.PlayHitSound(isPowerShot);
             currentBall.SpawnHitImpactEffect(currentBall.transform.position, isPowerShot);
+            TennisFX.HitSpark(currentBall.transform.position, isPowerShot ? TennisFX.PowerCyan : TennisFX.HitWarm, isPowerShot ? 24 : 14);
+            if (isPowerShot) TennisFX.PowerShotLaunch(currentBall.transform.position);
         }
+        if (GameManager.Instance != null) GameManager.Instance.NotifyBallHit(true, isPowerShot);
 
         // 파워샷: "전부 느려지고 공은 빠르게 움직이게 해주고 카메라가 공을 따라가게 해줘"
         if (isPowerShot)
@@ -771,6 +810,7 @@ public class VRPlayerController : MonoBehaviour
     {
         if (GameManager.Instance == null || !GameManager.Instance.isGameStarted || GameManager.Instance.isGamePaused) return;
         if (Time.unscaledTime - lastPhysicalHitTime < 0.3f) return;
+        if (IsHitBlockedByPowerCamera()) return;
 
         if (currentBall == null) FindBall();
         if (currentBall == null) return;
@@ -799,8 +839,9 @@ public class VRPlayerController : MonoBehaviour
         ApplyHitVelocity();
     }
 
-    Vector3 CalculateVelocity(Vector3 target, Vector3 origin, float time)
+    Vector3 CalculateVelocity(Vector3 target, Vector3 origin, float time, float minFlightTime = 0.5f, float clearance = -1f)
     {
+        if (clearance < 0f) clearance = netClearance;
         Vector3 distance = target - origin;
         Vector3 distanceXZ = distance;
         distanceXZ.y = 0f;
@@ -808,7 +849,7 @@ public class VRPlayerController : MonoBehaviour
         if (distXZMag < 0.001f) return Vector3.up * 5f;
 
         float gravity = Mathf.Abs(Physics.gravity.y);
-        float flightTime = Mathf.Max(0.5f, time);
+        float flightTime = Mathf.Max(minFlightTime, time);
 
         if (netPoint != null)
         {
@@ -819,7 +860,7 @@ public class VRPlayerController : MonoBehaviour
             if (netDist > 0.1f && netDist < distXZMag)
             {
                 float alpha = netDist / distXZMag;
-                float targetNetHeight = netPoint.position.y + netClearance;
+                float targetNetHeight = netPoint.position.y + clearance;
                 float requiredNetArc = targetNetHeight - origin.y - (target.y - origin.y) * alpha;
 
                 if (requiredNetArc > 0f)
@@ -901,6 +942,35 @@ public class VRPlayerController : MonoBehaviour
         isPostSlideSlowed = false;
     }
 
+    // 파워샷 추적 카메라는 리그 전체를 옮기므로, 리그 자식인 손·라켓이 공과 함께 날아가 보임
+    // → 추적하는 동안에는 손/라켓 렌더러를 잠시 숨기고, 복귀 후 원래 켜져 있던 것만 다시 켬
+    private readonly List<Renderer> hiddenDuringFollowCam = new List<Renderer>();
+
+    private void SetHandsAndRacketHidden(bool hidden)
+    {
+        if (!hidden)
+        {
+            foreach (var r in hiddenDuringFollowCam) if (r != null) r.enabled = true;
+            hiddenDuringFollowCam.Clear();
+            return;
+        }
+
+        var roots = new List<Transform> { vrLeftHand, vrRightHand };
+        if (rackets != null) foreach (var rk in rackets) if (rk != null) roots.Add(rk.transform);
+        foreach (var root in roots)
+        {
+            if (root == null) continue;
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r.enabled && !hiddenDuringFollowCam.Contains(r))
+                {
+                    r.enabled = false;
+                    hiddenDuringFollowCam.Add(r);
+                }
+            }
+        }
+    }
+
     private IEnumerator PowerShotCameraAndBulletTimeRoutine(Vector3 targetPoint)
     {
         isPowerShotActive = true;
@@ -913,48 +983,83 @@ public class VRPlayerController : MonoBehaviour
         Time.timeScale = powerShotTimeScale;
         Time.fixedDeltaTime = 0.02f * Time.timeScale;
 
-        // 2. "공은 빠르게 움직이게": 현실 시간 기준 약 0.42초만에 날아가도록 물리 속도 계산 (게임 내 ~0.09초)
+        // 2. "공은 빠르게 움직이게": 일반 샷(최소 0.58초)보다 확실히 빠른 비행시간으로 물리 속도 계산
+        //    일반 샷의 네트 여유 높이(netClearance 0.5m)를 그대로 쓰면 비행시간이 ~0.8초 이상으로 늘어나
+        //    파워샷이 거의 빨라지지 않으므로, 네트를 낮게 스치는 powerShotNetClearance를 사용
         Rigidbody ballRb = currentBall.GetComponent<Rigidbody>();
         if (ballRb != null)
         {
             ballRb.isKinematic = false;
             ballRb.linearVelocity = Vector3.zero;
-            float scaledGameTime = 0.42f * Time.timeScale;
-            Vector3 fastVelocity = CalculateVelocity(targetPoint, currentBall.transform.position, scaledGameTime);
+            Vector3 fastVelocity = CalculateVelocity(targetPoint, currentBall.transform.position, powerShotFlightTime, powerShotFlightTime, powerShotNetClearance);
             ballRb.linearVelocity = fastVelocity;
         }
 
-        // 3. "카메라가 공을 따라가게": 공 뒤편 상공에서 공을 추적하며 날아가는 카메라 팔로우
-        bool ballLanded = false;
-        System.Action onBounce = () => { ballLanded = true; };
+        // 3. "카메라가 공을 따라가게": 상대가 받아칠 때까지(또는 포인트가 끝날 때까지) 공 뒤편 상공에서 추적
+        //    - 처음 powerShotSlowMoDuration 동안(또는 첫 바운스까지)은 슬로모션, 이후 정상 속도로 계속 추적
+        bool slowMoEnded = false;
+        System.Action onBounce = () =>
+        {
+            if (!slowMoEnded)
+            {
+                slowMoEnded = true;
+                Time.timeScale = 1.0f;
+                Time.fixedDeltaTime = 0.02f;
+            }
+        };
         if (currentBall != null) currentBall.onBallBounced += onBounce;
 
-        float maxTrackingTime = 0.65f; // 현실 시간(초)
         float elapsed = 0f;
+        Vector3 smoothLook = new Vector3(targetPoint.x, 0.4f, targetPoint.z);
+        if (powerShotFollowCamera) SetHandsAndRacketHidden(true);
 
-        while (elapsed < maxTrackingTime && !ballLanded && currentBall != null && GameManager.Instance != null && GameManager.Instance.isGameStarted && !GameManager.Instance.isGamePaused)
+        while (powerShotFollowCamera && elapsed < powerShotMaxFollowTime && currentBall != null && ballRb != null
+               && GameManager.Instance != null && GameManager.Instance.isGameStarted && !GameManager.Instance.isGamePaused)
         {
             elapsed += Time.unscaledDeltaTime;
 
+            if (!slowMoEnded && elapsed >= powerShotSlowMoDuration)
+            {
+                slowMoEnded = true;
+                Time.timeScale = 1.0f;
+                Time.fixedDeltaTime = 0.02f;
+            }
+
+            // 포인트가 끝났거나(득점 처리), 상대가 받아쳐서 공이 내 쪽(+Z)으로 오기 시작하면 추적 종료
+            if (!GameManager.Instance.CanHitBall) break;
+            if (ballRb.linearVelocity.z > 0.5f) break;
+
             Vector3 ballPos = currentBall.transform.position;
+            Vector3 ballVel = ballRb.linearVelocity;
 
-            // 공 뒤(+Z) 상단(+Y)에서 공을 따라가며 코트를 내려다보는 역동적인 추적 시점
-            Vector3 desiredCamPos = new Vector3(ballPos.x * 0.5f, Mathf.Max(ballPos.y + 1.25f, 1.35f), ballPos.z + 2.8f);
-            rigTf.position = Vector3.Lerp(rigTf.position, desiredCamPos, Time.unscaledDeltaTime * 14f);
+            // 공 진행 방향 뒤쪽 2.8m, 위쪽 1.25m에서 따라가는 역동적인 추적 시점
+            Vector3 flatVel = new Vector3(ballVel.x, 0f, ballVel.z);
+            Vector3 backDir = flatVel.sqrMagnitude > 0.5f ? -flatVel.normalized : Vector3.forward;
+            Vector3 desiredCamPos = ballPos + backDir * 2.8f;
+            desiredCamPos.x *= 0.6f; // 코트 중앙 쪽으로 살짝 당겨 시야 확보
+            desiredCamPos.y = Mathf.Max(ballPos.y + 1.25f, 1.35f);
+            rigTf.position = Vector3.Lerp(rigTf.position, desiredCamPos, Time.unscaledDeltaTime * 10f);
 
-            Vector3 lookTarget = new Vector3(targetPoint.x, 0.4f, targetPoint.z);
-            Vector3 lookDir = (lookTarget - rigTf.position).normalized;
-            if (lookDir != Vector3.zero)
+            // 착지 전에는 목표 지점, 바운스 후에는 공의 조금 앞쪽을 바라봄
+            Vector3 lookTarget = ballPos + flatVel * 0.25f;
+            lookTarget.y = Mathf.Min(lookTarget.y, 1.0f);
+            smoothLook = Vector3.Lerp(smoothLook, lookTarget, Time.unscaledDeltaTime * 8f);
+            Vector3 lookDir = smoothLook - rigTf.position;
+            lookDir.y *= 0.6f; // 너무 내려다보지 않도록 (VR 멀미 완화)
+            if (lookDir.sqrMagnitude > 0.001f)
             {
-                Quaternion desiredRot = Quaternion.LookRotation(lookDir);
-                rigTf.rotation = Quaternion.Slerp(rigTf.rotation, desiredRot, Time.unscaledDeltaTime * 12f);
+                Quaternion desiredRot = Quaternion.LookRotation(lookDir.normalized);
+                rigTf.rotation = Quaternion.Slerp(rigTf.rotation, desiredRot, Time.unscaledDeltaTime * 8f);
             }
 
-            if (ballPos.z <= (Ball.NET_Z - 1.5f) && ballPos.y <= 0.35f)
-            {
-                ballLanded = true;
-            }
+            yield return null;
+        }
 
+        // 추적을 끈 경우에도 슬로모션 시간만큼은 유지
+        while (!powerShotFollowCamera && !slowMoEnded && elapsed < powerShotSlowMoDuration
+               && GameManager.Instance != null && GameManager.Instance.isGameStarted && !GameManager.Instance.isGamePaused)
+        {
+            elapsed += Time.unscaledDeltaTime;
             yield return null;
         }
 
@@ -964,13 +1069,13 @@ public class VRPlayerController : MonoBehaviour
         Time.timeScale = 1.0f;
         Time.fixedDeltaTime = 0.02f;
 
-        // 카메라를 원래 플레이어 기준 위치로 부드럽게 복귀 (0.28초)
-        float returnDuration = 0.28f;
+        // 카메라를 파워샷을 친 위치로 빠르게 복귀 (상대 리턴 공에 대비)
+        float returnDuration = 0.3f;
         float returnElapsed = 0f;
         Vector3 fromPos = rigTf.position;
         Quaternion fromRot = rigTf.rotation;
-        Vector3 targetReturnPos = (startPosition != Vector3.zero) ? startPosition : savedRigPos;
-        Quaternion targetReturnRot = (startRotation != Quaternion.identity) ? startRotation : savedRigRot;
+        Vector3 targetReturnPos = savedRigPos;
+        Quaternion targetReturnRot = savedRigRot;
 
         while (returnElapsed < returnDuration && GameManager.Instance != null && GameManager.Instance.isGameStarted && !GameManager.Instance.isGamePaused)
         {
@@ -983,6 +1088,10 @@ public class VRPlayerController : MonoBehaviour
 
         rigTf.position = targetReturnPos;
         rigTf.rotation = targetReturnRot;
+        SetHandsAndRacketHidden(false);
+        if (vrLeftHand != null) lastLeftHandPos = vrLeftHand.position;
+        if (vrRightHand != null) lastRightHandPos = vrRightHand.position;
+        hitGraceUntil = Time.unscaledTime + 0.12f;
         isPowerShotActive = false;
         activePowerShotCoroutine = null;
     }
@@ -1019,7 +1128,8 @@ public class VRPlayerController : MonoBehaviour
         {
             if (IsSuperSmashReady)
             {
-                rallyGaugeText.text = "⚡ SMASH READY! ⚡";
+                // ⚡ 문자는 LiberationSans SDF 폰트에 없어 네모로 깨지고 매 프레임 경고가 발생하므로 ASCII만 사용
+                rallyGaugeText.text = ">> SMASH READY! <<";
                 rallyGaugeText.color = Color.Lerp(Color.yellow, Color.white, Mathf.PingPong(Time.unscaledTime * 10f, 1f));
             }
             else
@@ -1100,6 +1210,7 @@ public class VRPlayerController : MonoBehaviour
             StopCoroutine(activePowerShotCoroutine);
             activePowerShotCoroutine = null;
         }
+        SetHandsAndRacketHidden(false);
         isPowerShotActive = false;
         isPostSlideSlowed = false;
         Time.timeScale = 1.0f;

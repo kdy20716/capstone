@@ -953,22 +953,15 @@ public class SetupMenuAndVRIndependence
         // ==================== PANEL 1: VR MAIN MENU (FULL-SCREEN START TITLE) ====================
         mainMenuPanel = CreateUIObject("VR_MainMenuPanel", canvasObj.transform);
         SetRectFull(mainMenuPanel, 0f);
+        // 타이틀 이미지 없이 버튼만: 패널을 화면보다 훨씬 크게 늘린 반투명 검정 레이어로 주변 경기장을 살짝 어둡게
+        mainMenuPanel.GetComponent<RectTransform>().sizeDelta = new Vector2(8000f, 6000f);
         Image mainBgImg = mainMenuPanel.AddComponent<Image>();
-        if (titleSprite != null)
-        {
-            mainBgImg.sprite = titleSprite;
-            mainBgImg.color = Color.white;
-            mainBgImg.preserveAspect = false; // Fills the entire start screen with the title artwork
-        }
-        else
-        {
-            mainBgImg.color = new Color(0.05f, 0.08f, 0.14f, 1f);
-        }
+        mainBgImg.color = new Color(0f, 0f, 0f, 0.55f);
 
-        // Action buttons positioned cleanly on the lower half of the title screen
-        CreateStyledButton("StartGameBtn", mainMenuPanel.transform, font, "START GAME", 34, new Vector2(0, -180), new Vector2(500, 84), new Color(0.12f, 0.74f, 0.38f, 1f));
-        CreateStyledButton("OpenSettingsBtn", mainMenuPanel.transform, font, "SETTINGS & CONTROLS", 28, new Vector2(0, -280), new Vector2(500, 74), new Color(0.18f, 0.46f, 0.80f, 1f));
-        CreateStyledButton("QuitBtn", mainMenuPanel.transform, font, "EXIT GAME", 26, new Vector2(0, -375), new Vector2(500, 68), new Color(0.70f, 0.22f, 0.25f, 1f));
+        // Action buttons centered in view
+        CreateStyledButton("StartGameBtn", mainMenuPanel.transform, font, "START GAME", 34, new Vector2(0, 95), new Vector2(500, 84), new Color(0.12f, 0.74f, 0.38f, 1f));
+        CreateStyledButton("OpenSettingsBtn", mainMenuPanel.transform, font, "SETTINGS & CONTROLS", 28, new Vector2(0, -5), new Vector2(500, 74), new Color(0.18f, 0.46f, 0.80f, 1f));
+        CreateStyledButton("QuitBtn", mainMenuPanel.transform, font, "EXIT GAME", 26, new Vector2(0, -100), new Vector2(500, 68), new Color(0.70f, 0.22f, 0.25f, 1f));
 
         // ==================== PANEL 2: VR SETTINGS & CONTROLS ====================
         settingsPanel = CreateUIObject("VR_SettingsPanel", canvasObj.transform);

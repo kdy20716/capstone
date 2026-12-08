@@ -60,6 +60,23 @@ public class GameManager : MonoBehaviour
     public bool lastPointWinnerIsPlayer = true;
 
     private bool isPointProcessing = false;
+    private float gameplayInputUnlockTime = 0f;
+
+    // 랠리 연출 (관중 반응 / 팝업)
+    private int rallyCount = 0;
+    private bool lastHitWasPlayerPower = false;
+    public int RallyCount => rallyCount;
+
+    // 득점 처리 중(다음 라운드 대기)이거나 경기 중이 아니면 공을 칠 수 없음
+    public bool CanHitBall => isGameStarted && !isGamePaused && !isPointProcessing;
+
+    // Play/Resume 버튼을 누른 트리거 입력이 서브 토스·스윙으로 이어지지 않도록 잠시 입력을 막음
+    public bool IsGameplayInputLocked => Time.unscaledTime < gameplayInputUnlockTime;
+
+    private void LockGameplayInput(float seconds = 0.35f)
+    {
+        gameplayInputUnlockTime = Time.unscaledTime + seconds;
+    }
     private int playerPoints = 0;
     private int enemyPoints = 0;
     private int playerGamesWon = 0;
@@ -136,6 +153,10 @@ public class GameManager : MonoBehaviour
             Transform locoMove = vrPlayerRig.transform.Find("Locomotion/Move");
             if (locoMove != null) locoMove.gameObject.SetActive(false);
         }
+
+        StadiumAudio.Ensure();
+        XRTrackingInputFix.Apply(vrPlayerRig);
+        VRHandVisuals.Ensure(vrPlayerRig);
 
         isGameStarted = false;
         isGamePaused = false;
@@ -493,6 +514,7 @@ public class GameManager : MonoBehaviour
         if (losePanel != null) losePanel.SetActive(false);
 
         HideBallOutsidePlay();
+        if (StadiumAudio.Instance != null) StadiumAudio.Instance.EnterMenu();
     }
 
     public void OpenSettings(bool fromPause)
@@ -677,6 +699,7 @@ public class GameManager : MonoBehaviour
         isGameStarted = true;
         isGamePaused = false;
         Time.timeScale = 1f;
+        LockGameplayInput();
 
         if (vrMenuCanvas != null) vrMenuCanvas.SetActive(false);
         if (vrMainMenuPanel != null) vrMainMenuPanel.SetActive(false);
@@ -716,9 +739,14 @@ public class GameManager : MonoBehaviour
         playerGamesWon = 0;
         enemyGamesWon = 0;
         lastPointWinnerIsPlayer = true;
+        rallyCount = 0;
+        lastHitWasPlayerPower = false;
 
         UpdateScoreUI();
         ResetRound();
+
+        if (StadiumAudio.Instance != null) StadiumAudio.Instance.MatchStart();
+        TennisFX.PopupText("MATCH START!", new Color(0.4f, 1f, 0.75f), 2.6f, 1.1f);
     }
 
     public void PauseGame()
@@ -753,12 +781,16 @@ public class GameManager : MonoBehaviour
             pauseMenuPanel.SetActive(true);
             PositionCanvasInFrontOfVRPlayer(pauseMenuPanel, 1.8f, 0.05f);
         }
+
+        if (StadiumAudio.Instance != null) StadiumAudio.Instance.SetPaused(true);
     }
 
     public void ResumeGame()
     {
         if (!isGamePaused) return;
         isGamePaused = false;
+        LockGameplayInput();
+        if (StadiumAudio.Instance != null) StadiumAudio.Instance.SetPaused(false);
 
         if (pauseMenuPanel != null) pauseMenuPanel.SetActive(false);
         if (vrSettingsPanel != null) vrSettingsPanel.SetActive(false);
@@ -816,6 +848,7 @@ public class GameManager : MonoBehaviour
         {
             b.SetKinematic(true);
             b.ResetBounceCount();
+            b.SetPowerUnreturnable(false);
         }
 
         AddPoint(playerScored);
@@ -832,6 +865,8 @@ public class GameManager : MonoBehaviour
     {
         CancelInvoke(nameof(ResetRound));
         isPointProcessing = false;
+        rallyCount = 0;
+        lastHitWasPlayerPower = false;
         if (!isGameStarted) return;
 
         VRPlayerController vrPlayer = Object.FindFirstObjectByType<VRPlayerController>();
@@ -854,9 +889,76 @@ public class GameManager : MonoBehaviour
         if (isPlayer) playerPoints++;
         else enemyPoints++;
 
+        int prevPlayerGames = playerGamesWon;
+        int prevEnemyGames = enemyGamesWon;
+
         lastPointWinnerIsPlayer = isPlayer;
         CheckPointWin();
         UpdateScoreUI();
+
+        // 매치가 끝났으면 ShowGameOver 에서 연출하므로 여기서는 포인트/게임 연출만
+        if (isGameStarted)
+        {
+            bool gameWon = playerGamesWon != prevPlayerGames || enemyGamesWon != prevEnemyGames;
+            PlayPointFeedback(isPlayer, gameWon);
+        }
+    }
+
+    // ==================== 6. 관중 반응 & 연출 ====================
+
+    /// <summary>플레이어/AI 가 공을 칠 때마다 호출 (랠리 카운트 & 관중 반응).</summary>
+    public void NotifyBallHit(bool byPlayer, bool isPowerShot)
+    {
+        if (!isGameStarted) return;
+        rallyCount++;
+        lastHitWasPlayerPower = byPlayer && isPowerShot;
+
+        if (isPowerShot && StadiumAudio.Instance != null) StadiumAudio.Instance.PowerShot();
+
+        // 랠리가 길어질수록 관중이 달아오름: 6, 12, 18... 번째 타격마다
+        if (rallyCount >= 6 && rallyCount % 6 == 0)
+        {
+            if (StadiumAudio.Instance != null) StadiumAudio.Instance.RallyMilestone(rallyCount);
+            TennisFX.PopupText($"RALLY x{rallyCount}!", new Color(0.45f, 0.95f, 1f), 2.8f, 0.8f, 0.55f);
+        }
+    }
+
+    private void PlayPointFeedback(bool byPlayer, bool gameWon)
+    {
+        if (StadiumAudio.Instance != null)
+        {
+            StadiumAudio.Instance.PointWon(byPlayer, rallyCount, lastHitWasPlayerPower && byPlayer);
+            if (gameWon) StadiumAudio.Instance.GameWon(byPlayer);
+        }
+
+        if (byPlayer)
+        {
+            string label = gameWon ? "GAME!" : (lastHitWasPlayerPower ? "SMASH WINNER!" : (rallyCount >= 8 ? "GREAT RALLY!" : "POINT!"));
+            TennisFX.PopupText(label, new Color(1f, 0.85f, 0.2f), 2.4f, gameWon ? 1.3f : 1f);
+            SpawnCelebrationConfetti(gameWon ? 2 : 1);
+        }
+        else
+        {
+            TennisFX.PopupText(gameWon ? "AI GAME" : "AI POINT", new Color(1f, 0.45f, 0.45f), 2.6f, 0.75f);
+        }
+    }
+
+    /// <summary>플레이어 좌우에서 색종이 대포 발사.</summary>
+    private void SpawnCelebrationConfetti(int intensity)
+    {
+        Camera cam = Camera.main;
+        Vector3 basePos = cam != null ? cam.transform.position : (vrPlayerRig != null ? vrPlayerRig.transform.position : Vector3.zero);
+        Vector3 fwd = cam != null ? cam.transform.forward : Vector3.back;
+        fwd.y = 0f;
+        if (fwd.sqrMagnitude < 0.001f) fwd = Vector3.back;
+        fwd.Normalize();
+        Vector3 right = Vector3.Cross(Vector3.up, fwd);
+
+        float ground = 0.05f;
+        Vector3 left = basePos + fwd * 3.5f - right * 3.2f; left.y = ground;
+        Vector3 rightPos = basePos + fwd * 3.5f + right * 3.2f; rightPos.y = ground;
+        TennisFX.Confetti(left, 90 * intensity, 1f);
+        TennisFX.Confetti(rightPos, 90 * intensity, 1f);
     }
 
     void CheckPointWin()
@@ -902,6 +1004,19 @@ public class GameManager : MonoBehaviour
         if (vrCanvas != null) vrCanvas.SetActive(true);
         if (victoryPanel != null) victoryPanel.SetActive(isVictory);
         if (losePanel != null) losePanel.SetActive(!isVictory);
+
+        if (StadiumAudio.Instance != null) StadiumAudio.Instance.MatchOver(isVictory);
+        if (isVictory)
+        {
+            TennisFX.PopupText("VICTORY!", new Color(1f, 0.85f, 0.2f), 2.8f, 1.5f, 0.7f);
+            // 코트 상공 불꽃놀이 + 색종이
+            TennisFX.Fireworks(new Vector3(0f, 9f, Ball.NET_Z), 8, 7f);
+            SpawnCelebrationConfetti(3);
+        }
+        else
+        {
+            TennisFX.PopupText("DEFEAT", new Color(1f, 0.45f, 0.45f), 2.8f, 1.2f, 0.7f);
+        }
     }
 
     void UpdateScoreUI()

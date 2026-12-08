@@ -158,6 +158,7 @@ public class EnemyAI : MonoBehaviour
             Vector3 servePos = (servePoint != null) ? servePoint.position : (transform.position + new Vector3(0.3f, 1.1f, 1.2f));
             currentBall.transform.position = servePos;
             currentBall.ResetBounceCount();
+            currentBall.SetPowerUnreturnable(false);
         }
     }
 
@@ -224,6 +225,9 @@ public class EnemyAI : MonoBehaviour
         float verticalDiff = Mathf.Abs(ballPos.y - aiChestPos.y);
 
         float effectiveRange = Mathf.Max(hitRange, 3.2f);
+        // 플레이어 파워샷은 받아칠 수 없음 (쫓아가기만 하고 놓침 → 플레이어 득점)
+        if (currentBall.IsPowerUnreturnable) return;
+
         if (isBallComing && hitCooldown <= 0f && horizontalDist <= effectiveRange && verticalDiff <= 2.6f)
         {
             EnemyHit();
@@ -279,7 +283,8 @@ public class EnemyAI : MonoBehaviour
     private System.Collections.IEnumerator DelayedHitRoutine()
     {
         yield return new WaitForSeconds(hitDelay);
-        if (currentBall != null && (GameManager.Instance == null || !GameManager.Instance.isGamePaused))
+        // 대기하는 사이 포인트가 끝났거나(득점 처리/게임 종료) 일시정지됐다면 공을 치지 않음
+        if (currentBall != null && !currentBall.IsPowerUnreturnable && (GameManager.Instance == null || GameManager.Instance.CanHitBall))
         {
             ApplyHitVelocity();
         }
@@ -302,7 +307,9 @@ public class EnemyAI : MonoBehaviour
         if (currentBall != null)
         {
             currentBall.PlayHitSound();
+            TennisFX.HitSpark(currentBall.transform.position, new Color(1f, 0.55f, 0.5f), 12);
         }
+        if (GameManager.Instance != null) GameManager.Instance.NotifyBallHit(false, false);
 
         isServing = false;
         isBallTossed = false;

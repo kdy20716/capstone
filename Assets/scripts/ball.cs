@@ -168,6 +168,10 @@ public class Ball : MonoBehaviour
         }
     }
 
+    // 플레이어 파워샷: AI가 받아칠 수 없는 공 (첫 바운드 후에도 득점 확정까지 유지)
+    public bool IsPowerUnreturnable { get; private set; }
+    public void SetPowerUnreturnable(bool value) { IsPowerUnreturnable = value; }
+
     public void ResetBounceCount()
     {
         playerSideBounceCount = 0;
@@ -178,6 +182,7 @@ public class Ball : MonoBehaviour
     public void ActivateSuperSmashTrail(bool active)
     {
         isSuperSmash = active;
+        TennisFX.SetBallSparks(transform, active);
         if (trailRenderer == null) SetupTrailRenderer();
         if (trailRenderer != null)
         {
@@ -428,6 +433,19 @@ public class Ball : MonoBehaviour
 
                 rb.linearVelocity = new Vector3(hX, requiredUpVelocity, hZ);
                 PlayBounceSound();
+
+                Vector3 contactPoint = collision.contacts[0].point;
+                if (isSuperSmash)
+                {
+                    // 파워샷 착지: 충격파 링 + 불꽃 분수 + 관중 함성
+                    TennisFX.PowerBounceImpact(contactPoint);
+                    if (StadiumAudio.Instance != null) StadiumAudio.Instance.PowerBounce();
+                }
+                else
+                {
+                    TennisFX.BounceDust(contactPoint);
+                }
+
                 if (isSuperSmash) ActivateSuperSmashTrail(false);
                 onBallBounced?.Invoke();
 
