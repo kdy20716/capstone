@@ -11,12 +11,16 @@ import {
   createNintendoGrassTexture,
   createResortWaterTexture,
   createStylizedCloud,
+  createRealisticSkyClouds,
   createGlowSpriteTexture,
   addGrandAceDomeShell,
   createFloatingBalloonsGroup,
   createFestiveFireworksSystem,
   createSwayingGrassSystem,
-  createResortPathwaysSystem
+  createResortPathwaysSystem,
+  createFestivalIslandDecorations,
+  createLushFestivalVegetation,
+  createLuxuryBoatsGroup
 } from './procedural-assets.js';
 import { ModelInspectModalViewer } from './model-inspector.js';
 
@@ -78,6 +82,10 @@ class TennisIslandCinematicViewer {
     this.stadiumBulbMaterial = null;
     this.stadiumLightMaterials = [];
     this.resortPathways = null;
+    this.festivalDecorations = null;
+    this.skyClouds = null;
+    this.foamRings = [];
+    this.sunCoronaSprite = null;
 
     this.initScene();
     this.initEmotionalSky();
@@ -96,13 +104,13 @@ class TennisIslandCinematicViewer {
     this.scene = new THREE.Scene();
     this.scene.add(this.islandGroup);
 
-    // 닌텐도 스위치 스포츠 감성의 청량하고 부드러운 파스텔 원경 안개
-    this.scene.fog = new THREE.Fog(0x9bdcff, 600, 4200);
+    // 맑고 쨍한 원경 대기 원근감 (섬·바다·부속섬 전체가 뿌연 안개 없이 쨍하게 보이고 먼 수평선만 부드럽게 융합)
+    this.scene.fog = new THREE.Fog(0x3baef8, 2100, 6800);
 
     const width = window.innerWidth;
     const height = window.innerHeight;
 
-    this.camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 5000);
+    this.camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 5500);
     this.camera.position.copy(this.skyCamPos);
     this.camera.lookAt(this.skyLookAt);
 
@@ -112,12 +120,12 @@ class TennisIslandCinematicViewer {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.28;
+    this.renderer.toneMappingExposure = 0.96;
 
     this.container.innerHTML = '';
     this.container.appendChild(this.renderer.domElement);
 
-    // [그래픽 업그레이드] 텍스처 sRGB 색공간 보정 + 이방성 필터링
+    // [그래픽 업그레이드] 텍스처 sRGB 색공간 보정 + 최대 이방성 필터링
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
     const rawLoad = this.textureLoader.load.bind(this.textureLoader);
     this.textureLoader.load = (url, onLoad, onProgress, onError) => {
@@ -127,7 +135,7 @@ class TennisIslandCinematicViewer {
       return tex;
     };
 
-    // [그래픽 업그레이드] 후처리: MSAA 4x + HDR 블룸 + 톤매핑/sRGB 출력
+    // [그래픽 업그레이드] 후처리: MSAA 4x + HDR 블룸 + 쨍한 시네마틱 컬러 그레이딩
     const rt = new THREE.WebGLRenderTarget(width, height, {
       type: THREE.HalfFloatType,
       samples: 4
@@ -136,18 +144,18 @@ class TennisIslandCinematicViewer {
     this.composer.setPixelRatio(this.renderer.getPixelRatio());
     this.composer.setSize(width, height);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.3, 0.7, 1.0);
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.24, 0.62, 1.05);
     this.composer.addPass(this.bloomPass);
 
-    // [그래픽 업그레이드] 시간대별 컬러 그레이딩 (섀도 틴트 / 채도 / 대비 / 비네트)
+    // [그래픽 업그레이드] 퍼셉추얼(sRGB 감마 공간) 바이브런스 + 그림자 디테일 보존 필름 S-커브
     this.gradePass = new ShaderPass({
       uniforms: {
         tDiffuse: { value: null },
-        tint: { value: new THREE.Vector3(1, 1, 1) },
-        shadowTint: { value: new THREE.Vector3(0, 0, 0) },
-        sat: { value: 1.0 },
-        contrast: { value: 1.0 },
-        vignette: { value: 0.0 }
+        tint: { value: new THREE.Vector3(1.02, 1.01, 0.99) },
+        shadowTint: { value: new THREE.Vector3(0.0, 0.008, 0.022) },
+        sat: { value: 1.18 },
+        contrast: { value: 1.08 },
+        vignette: { value: 0.05 }
       },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
       fragmentShader: `
@@ -159,62 +167,110 @@ class TennisIslandCinematicViewer {
         uniform float vignette;
         varying vec2 vUv;
         void main() {
-          vec3 c = texture2D(tDiffuse, vUv).rgb;
-          float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-          c = mix(vec3(l), c, sat);
-          c += shadowTint * (1.0 - smoothstep(0.0, 0.7, l));
-          c *= tint;
-          c = max((c - 0.18) * contrast + 0.18, 0.0);
+          vec3 c = max(texture2D(tDiffuse, vUv).rgb, 0.0);
+          // 감마(퍼셉추얼) 공간으로 변환 후 대비/채도 보정하여 선형 암부 뭉개짐(Black Crush) 완벽 방지
+          vec3 p = pow(c, vec3(1.0 / 2.2));
+          float l = dot(p, vec3(0.2126, 0.7152, 0.0722));
+          float maxC = max(p.r, max(p.g, p.b));
+          float minC = min(p.r, min(p.g, p.b));
+          float chroma = maxC - minC;
+          float vibBoost = 1.0 + (sat - 1.0) * (1.0 - smoothstep(0.45, 0.98, chroma) * 0.42);
+          p = mix(vec3(l), p, vibBoost);
+          // 투명하고 시원한 야외 그림자 톤 유지 (어두운 곳을 뭉개지 않고 살려줌)
+          p += shadowTint * (1.0 - smoothstep(0.05, 0.55, l));
+          p *= tint;
+          // 부드러운 퍼셉추얼 S-커브 대비 (중간톤 0.5 기준)
+          p = clamp((p - 0.5) * contrast + 0.5, 0.0, 1.8);
           float d = length(vUv - 0.5);
-          c *= 1.0 - vignette * smoothstep(0.30, 0.85, d);
+          p *= 1.0 - vignette * smoothstep(0.40, 0.94, d);
+          c = pow(max(p, 0.0), vec3(2.2));
           gl_FragColor = vec4(c, 1.0);
         }`
     });
     this.composer.addPass(this.gradePass);
     this.gradeTargets = {
-      day:    { tint: [1.0, 1.0, 1.0],    shadow: [0, 0, 0],          sat: 1.0,  contrast: 1.0,  vig: 0.0 },
-      sunset: { tint: [1.0, 1.0, 1.0],    shadow: [0, 0, 0],          sat: 1.0,  contrast: 1.0,  vig: 0.0 },
-      night:  { tint: [0.92, 1.02, 1.14], shadow: [0.0, 0.02, 0.06],  sat: 1.08, contrast: 1.08, vig: 0.42 }
+      day:    { tint: [1.02, 1.01, 0.99], shadow: [0.002, 0.012, 0.026], sat: 1.18, contrast: 1.09, vig: 0.05 },
+      sunset: { tint: [1.06, 0.98, 0.92], shadow: [0.022, 0.008, 0.032], sat: 1.20, contrast: 1.10, vig: 0.14 },
+      night:  { tint: [0.95, 1.01, 1.10], shadow: [0.004, 0.016, 0.044], sat: 1.15, contrast: 1.10, vig: 0.24 }
     };
     this.composer.addPass(new OutputPass());
 
-    // 시간대별 블룸 세기 (낮은 은은하게, 밤은 조명/폭죽이 화사하게)
-    this.bloomTargets = { day: 0.28, sunset: 0.45, night: 0.95 };
-    this.bloomThresholds = { day: 1.0, sunset: 1.0, night: 1.0 };
+    // 시간대별 HDR 블룸 (낮은 하이라이트만 깔끔하게 반짝이고, 노을/밤은 축제 조명이 화려하게)
+    this.bloomTargets = { day: 0.16, sunset: 0.36, night: 0.78 };
+    this.bloomThresholds = { day: 1.22, sunset: 0.92, night: 0.78 };
   }
 
-  /* 닌텐도 스위치 스포츠 감성 + 골든 아워 샴페인 틴트 시네마틱 스카이 */
+  /* ACESFilmic 노출에 완벽하게 보정된 고대비 지중해/열대 대기 스카이 셰이더 돔 */
+  createCalibratedSkyDome() {
+    const skyGeo = new THREE.SphereGeometry(4300, 36, 24);
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      uniforms: {
+        uZenithColor:  { value: new THREE.Color(0x0046b8) },
+        uMidColor:     { value: new THREE.Color(0x0e8bf0) },
+        uHorizonColor: { value: new THREE.Color(0x70d8ff) },
+        uGroundColor:  { value: new THREE.Color(0x004b94) },
+        uSunColor:     { value: new THREE.Color(0xfff1c9) },
+        uSunDir:       { value: new THREE.Vector3(0.5, 0.5, 0.5) },
+        uSunStrength:  { value: 1.0 }
+      },
+      vertexShader: `
+        varying vec3 vWorldDir;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldDir = normalize(position);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uZenithColor;
+        uniform vec3 uMidColor;
+        uniform vec3 uHorizonColor;
+        uniform vec3 uGroundColor;
+        uniform vec3 uSunColor;
+        uniform vec3 uSunDir;
+        uniform float uSunStrength;
+        varying vec3 vWorldDir;
+        void main() {
+          vec3 dir = normalize(vWorldDir);
+          float h = dir.y;
+          // 수평선 아래는 깊은 바다 반사 컬러, 위는 지중해 코발트 대기 그라디언트
+          vec3 col;
+          if (h >= 0.0) {
+            float tMid = smoothstep(0.0, 0.24, h);
+            float tZen = smoothstep(0.18, 0.72, h);
+            col = mix(uHorizonColor, uMidColor, tMid);
+            col = mix(col, uZenithColor, tZen);
+          } else {
+            col = mix(uHorizonColor, uGroundColor, smoothstep(0.0, -0.22, h));
+          }
+          // 태양 방향 미(Mie) 산란 광륜 + 또렷한 태양 원반
+          float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
+          float sunHalo = pow(sunDot, 12.0) * 0.26 * uSunStrength;
+          float sunGlow = pow(sunDot, 140.0) * 0.95 * uSunStrength;
+          float sunDisc = smoothstep(0.9986, 0.9994, sunDot) * 2.2 * uSunStrength;
+          // 수평선 햇빛 산란 띠
+          float horizonBand = exp(-abs(h) * 14.0) * pow(sunDot, 3.0) * 0.22 * uSunStrength;
+          col += uSunColor * (sunHalo + sunGlow + sunDisc + horizonBand);
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+    return new THREE.Mesh(skyGeo, skyMat);
+  }
+
+  /* 쨍한 열대 코발트 스카이 + 태양 광륜 + 볼륨 뭉게구름 + 밤하늘 별 */
   initEmotionalSky() {
-    const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 512;
-    const ctx = canvas.getContext('2d');
-
-    const grad = ctx.createLinearGradient(0, 0, 0, 512);
-    grad.addColorStop(0, '#004ea8');    // Deep Vivid Nintendo Cobalt
-    grad.addColorStop(0.32, '#0284c7'); // Mediterranean Azure
-    grad.addColorStop(0.65, '#38bdf8'); // Sparkling Tropical Cyan
-    grad.addColorStop(0.86, '#bae6fd'); // Soft Pastel Horizon
-    grad.addColorStop(0.94, '#fed7aa'); // Warm Golden Sunset Tint
-    grad.addColorStop(1, '#ffffff');    // Brilliant Horizon
-
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 512, 512);
-
-    this.skyCanvas = canvas;
-    this.skyCtx = ctx;
-    this.skyTexture = new THREE.CanvasTexture(canvas);
-    // [그래픽 업그레이드] 대기 산란(Preetham) 기반 절차적 하늘 + 별밭
     this.scene.background = null;
-    this.sky = new Sky();
-    this.sky.scale.setScalar(4200);
+    this.sky = this.createCalibratedSkyDome();
     this.scene.add(this.sky);
 
-    // 반사/IBL용 환경맵(PMREM): 동일 파라미터의 별도 Sky를 캡처
+    // 반사/IBL용 환경맵(PMREM): 보정된 동일 스카이 돔을 캡처하여 과노출 없는 리얼 하늘 반사 생성
     this.pmrem = new THREE.PMREMGenerator(this.renderer);
     this.skyEnvScene = new THREE.Scene();
-    this.skyEnv = new Sky();
-    this.skyEnv.scale.setScalar(4200);
+    this.skyEnv = this.createCalibratedSkyDome();
     this.skyEnvScene.add(this.skyEnv);
     this.envRT = null;
     this.sunDir = new THREE.Vector3();
@@ -239,35 +295,39 @@ class TennisIslandCinematicViewer {
     this.stars = new THREE.Points(starGeo, this.starMat);
     this.scene.add(this.stars);
 
-    // 푹신푹신한 볼륨감의 닌텐도 카툰 솜사탕 구름 클러스터
-    this.cloudsGroup = new THREE.Group();
-    const cloudCount = 0; // 인공적인 로우폴리 구름 제거
+    // 태양 광륜 코로나 스프라이트 (실제 태양 방향과 일치하는 리얼 렌즈 글로우)
+    const coronaTex = createGlowSpriteTexture();
+    this.sunCoronaMat = new THREE.SpriteMaterial({
+      map: coronaTex,
+      color: 0xfff6d6,
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false
+    });
+    this.sunCoronaSprite = new THREE.Sprite(this.sunCoronaMat);
+    this.sunCoronaSprite.scale.set(560, 560, 1);
+    this.scene.add(this.sunCoronaSprite);
 
-    for (let i = 0; i < cloudCount; i++) {
-      const cloud = createStylizedCloud();
-      const angle = (i / cloudCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.2;
-      const radius = 560 + Math.random() * 260;
-      const height = 110 + Math.random() * 85;
-
-      cloud.position.set(
-        Math.cos(angle) * radius,
-        height,
-        Math.sin(angle) * radius
-      );
-      const scale = 2.2 + Math.random() * 1.6;
-      cloud.scale.set(scale, scale * 0.75, scale * 1.1);
-      this.cloudsGroup.add(cloud);
-    }
+    // 사실적인 볼륨감의 태양광 뭉게구름 (먼 하늘을 유유히 흘러감)
+    this.skyClouds = createRealisticSkyClouds();
+    this.cloudsGroup = this.skyClouds.group;
     this.scene.add(this.cloudsGroup);
   }
 
-  /* [그래픽 업그레이드] 하늘 환경맵을 바다/섬/경기장 재질에 은은한 반사광으로 적용 */
+  /* [그래픽 업그레이드] 실제 하늘 PMREM 환경맵(IBL)을 씬 전체·바다·섬·경기장 재질에 사실적 반사로 적용 */
   applyEnvironmentDetail() {
     if (!this.envRT) return;
     const env = this.envRT.texture;
+    this.scene.environment = env;
+    const envStrength = this.currentTod === 'day' ? 0.56 : this.currentTod === 'sunset' ? 0.55 : 0.38;
+    if ('environmentIntensity' in this.scene) {
+      this.scene.environmentIntensity = envStrength;
+    }
     if (this.waterMesh) {
       this.waterMesh.material.envMap = env;
-      this.waterMesh.material.envMapIntensity = this.currentTod === 'day' ? 0.1 : 0.3;
+      this.waterMesh.material.envMapIntensity = this.currentTod === 'day' ? 0.68 : this.currentTod === 'sunset' ? 1.0 : 0.82;
       this.waterMesh.material.needsUpdate = true;
     }
     this.islandGroup.traverse((o) => {
@@ -276,14 +336,12 @@ class TennisIslandCinematicViewer {
       mats.forEach((m) => {
         if (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial) {
           m.envMap = env;
-          m.envMapIntensity = 0.35;
+          m.envMapIntensity = envStrength;
           m.needsUpdate = true;
-        } else if (m.isMeshPhongMaterial || m.isMeshLambertMaterial) {
-          if (m.isMeshPhongMaterial) {
-            m.envMap = env;
-            m.reflectivity = 0.06;
-            m.needsUpdate = true;
-          }
+        } else if (m.isMeshPhongMaterial) {
+          m.envMap = env;
+          m.reflectivity = 0.12;
+          m.needsUpdate = true;
         }
       });
     });
@@ -334,143 +392,374 @@ class TennisIslandCinematicViewer {
     return tex;
   }
 
-  /* 화사하고 생생한 닌텐도 리조트 메가 아일랜드 & 맑은 바다 & 산호초 군도 */
+  /* 입체 조각 3D 열대 축제 섬 + 투명 에메랄드 산호 바다 + 해안 파도 거품 + 랜드마크 & 숲 */
   initVastOceanAndMegaIsland() {
-    // 1. 에메랄드빛 카툰 수면 텍스처 바다
-    const oceanGeo = new THREE.PlaneGeometry(10000, 10000, 64, 64);
+    // 1. 수심 그라디언트가 살아있는 크리스탈 열대 바다 (섬 근처는 맑은 카리브 터콰이즈, 원경은 깊은 코발트 사파이어)
+    const oceanGeo = new THREE.PlaneGeometry(11000, 11000, 110, 110);
+    const oPos = oceanGeo.attributes.position;
+    const oCols = new Float32Array(oPos.count * 3);
+    const shallowCol = new THREE.Color(0x28f0ff); // 눈부신 산호초 얕은 물 터콰이즈
+    const midCol     = new THREE.Color(0x0c98ed); // 맑고 화사한 지중해 아쿠아 블루
+    const deepCol    = new THREE.Color(0x0a5ec2); // 청량한 코발트 블루 원양
+    const tmpC = new THREE.Color();
+
+    for (let i = 0; i < oPos.count; i++) {
+      const ox = oPos.getX(i);
+      const oy = oPos.getY(i); // 회전 전 Y가 월드 -Z
+      const dist = Math.hypot(ox, oy);
+      if (dist < 640) {
+        const t = THREE.MathUtils.clamp((dist - 360) / 280, 0, 1);
+        tmpC.copy(shallowCol).lerp(midCol, t);
+      } else {
+        const t = THREE.MathUtils.clamp((dist - 640) / 1800, 0, 1);
+        tmpC.copy(midCol).lerp(deepCol, t);
+      }
+      oCols[i * 3] = tmpC.r;
+      oCols[i * 3 + 1] = tmpC.g;
+      oCols[i * 3 + 2] = tmpC.b;
+    }
+    oceanGeo.setAttribute('color', new THREE.BufferAttribute(oCols, 3));
+
     const waterTex = createResortWaterTexture();
-    // [그래픽 업그레이드] 절차적 노말맵 + 하늘 반사 + 클리어코트의 물리 기반 바다
     const waterNormal = this.createWaterNormalMap();
-    waterNormal.repeat.copy(waterTex.repeat);
-    waterNormal.repeat.multiplyScalar(2);
+    waterNormal.repeat.set(76, 76);
     const oceanMat = new THREE.MeshPhysicalMaterial({
-      color: 0x0284c7,
+      color: 0xffffff,
+      vertexColors: true,
       map: waterTex,
       normalMap: waterNormal,
-      normalScale: new THREE.Vector2(0.55, 0.55),
-      roughness: 0.1,
-      metalness: 0.0,
-      clearcoat: 0.35,
-      clearcoatRoughness: 0.05,
-      envMapIntensity: 0.3,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughness: 0.14,
+      metalness: 0.06,
+      clearcoat: 0.65,
+      clearcoatRoughness: 0.08,
+      specularIntensity: 0.9,
+      envMapIntensity: 0.56,
       transparent: true,
-      opacity: 0.95
+      opacity: 0.97
     });
     this.waterNormalMap = waterNormal;
     this.waterMesh = new THREE.Mesh(oceanGeo, oceanMat);
     this.waterMesh.rotation.x = -Math.PI / 2;
-    this.waterMesh.position.y = -0.8;
+    this.waterMesh.position.y = -0.85;
+    this.waterMesh.receiveShadow = true;
     this.scene.add(this.waterMesh);
 
-    // 유기적인 곡선 섬 외곽 형태를 생성하는 헬퍼
-    const createOrganicShape = (baseRadius, noiseScale = 0.12, pointsCount = 120, seed = 0) => {
-      const shape = new THREE.Shape();
-      for (let i = 0; i <= pointsCount; i++) {
-        const theta = (i / pointsCount) * Math.PI * 2;
-        const wave = 
-          Math.sin(theta * 3 + seed) * 0.18 +
-          Math.cos(theta * 5 + seed * 1.5) * 0.10 +
-          Math.sin(theta * 7 - seed) * 0.05;
-        const r = baseRadius * (1 + wave * noiseScale);
-        const x = Math.cos(theta) * r;
-        const y = Math.sin(theta) * r;
-        if (i === 0) shape.moveTo(x, y);
-        else shape.lineTo(x, y);
-      }
-      return shape;
+    // 유기적인 해안선 반경 계산 함수
+    const getCoastRadius = (theta, baseRadius, noiseScale = 0.14, seed = 2) => {
+      const wave =
+        Math.sin(theta * 3 + seed) * 0.18 +
+        Math.cos(theta * 5 + seed * 1.5) * 0.10 +
+        Math.sin(theta * 7 - seed) * 0.05;
+      return baseRadius * (1 + wave * noiseScale);
     };
 
-    // 2. 햇살 가득한 황금빛 모래사장 비치 (잔디보다 확실히 아래 y: -0.55로 배치하여 번쩍임 완벽 제거)
-    const sandShape = createOrganicShape(415, 0.18, 140, 2);
-    const sandGeo = new THREE.ShapeGeometry(sandShape);
-    const sandTex = this.textureLoader.load('assets/textures/sand_diffuse.jpg');
-    sandTex.wrapS = THREE.RepeatWrapping;
-    sandTex.wrapT = THREE.RepeatWrapping;
-    sandTex.repeat.set(32, 32);
-    const sandMat = new THREE.MeshStandardMaterial({
-      map: sandTex,
-      bumpMap: sandTex,
-      bumpScale: 2.2,
-      roughness: 0.92,
-      metalness: 0.0
-    });
-    const sandMesh = new THREE.Mesh(sandGeo, sandMat);
-    sandMesh.rotation.x = -Math.PI / 2;
-    sandMesh.position.y = -0.55;
-    sandMesh.receiveShadow = true;
-    this.islandGroup.add(sandMesh);
-
-    // 3. 싱그러운 메인 잔디 평원 (산뜻하고 싱그러운 리조트 잔디 그린 & 밑바닥 겹침/번쩍임 완전 차단)
-    const grassShape = createOrganicShape(390, 0.15, 140, 3);
-    const grassGeo = new THREE.ShapeGeometry(grassShape);
-    const grassTex = this.textureLoader.load('assets/textures/grass_diffuse.jpg');
-    grassTex.wrapS = THREE.RepeatWrapping;
-    grassTex.wrapT = THREE.RepeatWrapping;
-    grassTex.repeat.set(22, 22);
-    const grassNormal = this.textureLoader.load('assets/textures/grass_normal.jpg');
-    grassNormal.wrapS = THREE.RepeatWrapping;
-    grassNormal.wrapT = THREE.RepeatWrapping;
-    grassNormal.repeat.set(22, 22);
-    const grassMat = new THREE.MeshStandardMaterial({
-      color: 0x62dc3e, // 쨍한 여름 잔디 그린
-      map: grassTex,
-      normalMap: grassNormal,
-      normalScale: new THREE.Vector2(0.8, 0.8),
-      roughness: 0.78,
-      metalness: 0.0
-    });
-    const grassMesh = new THREE.Mesh(grassGeo, grassMat);
-    grassMesh.rotation.x = -Math.PI / 2;
-    grassMesh.position.y = 0.0;
-    grassMesh.receiveShadow = true;
-    this.islandGroup.add(grassMesh);
-
-    // 3.5 주황색 리조트 연결 도로 & 가로등 시스템 (경기장 간 연결 길목 & 가로수)
+    // 2. 축제 도로 & 중앙 분수 광장 시스템 (지형 평탄화 마스크 계산을 위해 먼저 생성)
     this.resortPathways = createResortPathwaysSystem();
     this.islandGroup.add(this.resortPathways.group);
 
-    // 4. 바람에 살랑살랑 흔들리는 조그마한 3D 잔디 풀밭 (도로 위 침범 방지)
+    // 3대 경기장 & 랜드마크 평탄화 안전 영역
     const stadiumAreas = [
-      { x: -160, z: 0, radius: 96 },
-      { x: 130, z: -150, radius: 94 },
-      { x: 130, z: 150, radius: 94 }
+      { x: -160, z: 0,    radius: 95 },
+      { x: 130,  z: -150, radius: 94 },
+      { x: 130,  z: 150,  radius: 94 }
     ];
+    const flatLandmarks = [
+      { x: 0,    z: 0,    radius: 48 }, // 중앙 분수 축제 광장
+      { x: -105, z: 208,  radius: 26 }, // 대관람차 파크
+      { x: -6,   z: 202,  radius: 25 }, // 페스티벌 빅탑 스테이지
+      { x: -242, z: -172, radius: 18 }  // 해안 등대
+    ];
+
+    // 메인 섬 3D 지형 높이 함수 (경기장/도로/광장은 y=0 완벽 평탄, 외곽 빈 초원은 완만한 자연 구릉 + 해변 경사)
+    const getMainIslandHeight = (x, z) => {
+      const r = Math.hypot(x, z);
+      const theta = Math.atan2(z, x);
+      const coastR = getCoastRadius(theta, 412, 0.16, 2.2);
+      const rn = r / coastR;
+
+      // 해안선 모래사장 -> 수중 경사 (rn: 0.85 ~ 1.0)
+      if (rn >= 0.85) {
+        const t = THREE.MathUtils.clamp((rn - 0.85) / 0.15, 0, 1);
+        const s = t * t * (3 - 2 * t);
+        return -s * 2.45;
+      }
+
+      // 평탄화 가중치 계산 (경기장, 도로, 랜드마크 근처는 0으로 부드럽게 블렌딩)
+      let hillMask = 1.0;
+      for (const sc of stadiumAreas) {
+        const d = Math.hypot(x - sc.x, z - sc.z);
+        if (d < sc.radius + 26) {
+          hillMask *= THREE.MathUtils.smoothstep(d, sc.radius - 4, sc.radius + 26);
+        }
+      }
+      for (const lm of flatLandmarks) {
+        const d = Math.hypot(x - lm.x, z - lm.z);
+        if (d < lm.radius + 22) {
+          hillMask *= THREE.MathUtils.smoothstep(d, lm.radius - 2, lm.radius + 22);
+        }
+      }
+      if (this.resortPathways && this.resortPathways.isPointOnRoad(x, z, 15.0)) {
+        hillMask = 0.0;
+      }
+      // 해안선 직전에는 다시 완만하게 낮아짐
+      hillMask *= 1.0 - THREE.MathUtils.smoothstep(rn, 0.72, 0.85);
+
+      if (hillMask <= 0.001) return 0.0;
+
+      // 자연스러운 다중 파동 리조트 언덕 (최대 높이 ~7.5유닛)
+      const hNoise =
+        Math.sin(x * 0.014 + 0.6) * Math.cos(z * 0.015 - 0.4) * 4.2 +
+        Math.sin((x + z) * 0.022) * 2.0 +
+        Math.cos((x - z) * 0.018) * 1.4 +
+        2.4;
+      return Math.max(0.0, hNoise) * hillMask;
+    };
+
+    // 3. 고해상도 입체 3D 메인 섬 지형 메쉬 (월드 UV 정규화 + 잔디/모래 2텍스처 스플래팅 + NaN 완벽 수정)
+    const buildSculptedIslandMesh = (baseR, noiseScale, seed, radialSegs, angularSegs, heightFn, isSubIsland = false) => {
+      const positions = [];
+      const uvs = [];
+      const colors = [];
+      const beachMasks = [];
+      const indices = [];
+
+      const grassLush   = new THREE.Color(0x4cc43b); // 싱그럽고 화사한 여름 리조트 잔디
+      const grassDeep   = new THREE.Color(0x2d9432); // 깊은 에메랄드 그린
+      const grassSunlit = new THREE.Color(0x82de48); // 햇살 받는 언덕 능선 잔디
+      const sandDry     = new THREE.Color(0xfce3b6); // 눈부신 열대 백사장
+      const sandWet     = new THREE.Color(0xd8b077); // 물에 젖은 해안선 모래
+      const cTmp = new THREE.Color();
+
+      // ★ 핵심 버그 수정: 중심 버텍스에도 rn=0 전달 (부속 섬 NaN 경계구 & 블룸 검정 아티팩트 완벽 제거!)
+      const cy0 = heightFn(0, 0, 0);
+      positions.push(0, Number.isFinite(cy0) ? cy0 : 0, 0);
+      uvs.push(0, 0);
+      colors.push(grassLush.r, grassLush.g, grassLush.b);
+      beachMasks.push(0.0);
+
+      for (let ri = 1; ri <= radialSegs; ri++) {
+        const rn = ri / radialSegs;
+        const rnCurved = Math.pow(rn, 0.88);
+        for (let ai = 0; ai < angularSegs; ai++) {
+          const theta = (ai / angularSegs) * Math.PI * 2;
+          const coastR = getCoastRadius(theta, baseR, noiseScale, seed);
+          const r = rnCurved * coastR;
+          const x = Math.cos(theta) * r;
+          const z = Math.sin(theta) * r;
+          const rawY = heightFn(x, z, rnCurved);
+          const y = Number.isFinite(rawY) ? rawY : 0;
+
+          positions.push(x, y, z);
+          uvs.push(x / 34.0, z / 34.0);
+
+          const stripe = Math.sin((x + z) * 0.042) * 0.5 + 0.5;
+          const patch = Math.sin(x * 0.017) * Math.cos(z * 0.019) * 0.5 + 0.5;
+          cTmp.copy(grassDeep).lerp(grassLush, 0.35 + stripe * 0.42);
+          cTmp.lerp(grassSunlit, patch * 0.25 + THREE.MathUtils.clamp(y / 10.0, 0, 0.42));
+
+          const beachStart = isSubIsland ? 0.76 : 0.815;
+          let bt = 0.0;
+          if (rnCurved > beachStart) {
+            bt = THREE.MathUtils.smoothstep(rnCurved, beachStart, beachStart + 0.075);
+            const wetT = THREE.MathUtils.smoothstep(rnCurved, beachStart + 0.095, 0.99);
+            const sandC = sandDry.clone().lerp(sandWet, wetT);
+            cTmp.lerp(sandC, bt);
+          }
+          colors.push(cTmp.r, cTmp.g, cTmp.b);
+          beachMasks.push(bt);
+        }
+      }
+
+      for (let ai = 0; ai < angularSegs; ai++) {
+        const next = (ai + 1) % angularSegs;
+        indices.push(0, 1 + next, 1 + ai);
+      }
+      for (let ri = 1; ri < radialSegs; ri++) {
+        const rStart = 1 + (ri - 1) * angularSegs;
+        const nStart = 1 + ri * angularSegs;
+        for (let ai = 0; ai < angularSegs; ai++) {
+          const next = (ai + 1) % angularSegs;
+          const a = rStart + ai, b = rStart + next;
+          const c = nStart + ai, d = nStart + next;
+          indices.push(a, b, d,  a, d, c);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      geo.setAttribute('aBeachMask', new THREE.Float32BufferAttribute(beachMasks, 1));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    };
+
+    const grassTex = this.textureLoader.load('assets/textures/grass_diffuse.jpg');
+    grassTex.wrapS = THREE.RepeatWrapping;
+    grassTex.wrapT = THREE.RepeatWrapping;
+    const grassNormal = this.textureLoader.load('assets/textures/grass_normal.jpg');
+    grassNormal.wrapS = THREE.RepeatWrapping;
+    grassNormal.wrapT = THREE.RepeatWrapping;
+    const sandTex = this.textureLoader.load('assets/textures/sand_diffuse.jpg');
+    sandTex.wrapS = THREE.RepeatWrapping;
+    sandTex.wrapT = THREE.RepeatWrapping;
+
+    const islandTerrainMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      map: grassTex,
+      normalMap: grassNormal,
+      normalScale: new THREE.Vector2(0.9, 0.9),
+      roughness: 0.84,
+      metalness: 0.0
+    });
+
+    // 잔디(grass_diffuse)와 해변 모래(sand_diffuse)의 리얼 2텍스처 스플래팅 셰이더
+    islandTerrainMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uSandMap = { value: sandTex };
+      shader.vertexShader = `
+        attribute float aBeachMask;
+        varying float vBeachMask;
+        ${shader.vertexShader}
+      `.replace(
+        '#include <begin_vertex>',
+        `
+        #include <begin_vertex>
+        vBeachMask = aBeachMask;
+        `
+      );
+      shader.fragmentShader = `
+        uniform sampler2D uSandMap;
+        varying float vBeachMask;
+        ${shader.fragmentShader}
+      `.replace(
+        '#include <map_fragment>',
+        `
+        #ifdef USE_MAP
+          vec4 grassSample = texture2D( map, vMapUv );
+          vec4 sandSample = texture2D( uSandMap, vMapUv * 1.45 );
+          vec4 sampledDiffuseColor = mix( grassSample, sandSample, clamp(vBeachMask, 0.0, 1.0) );
+          diffuseColor *= sampledDiffuseColor;
+        #endif
+        `
+      );
+    };
+
+    const mainIslandGeo = buildSculptedIslandMesh(412, 0.16, 2.2, 46, 144, (x, z) => getMainIslandHeight(x, z), false);
+    const mainIslandMesh = new THREE.Mesh(mainIslandGeo, islandTerrainMat);
+    mainIslandMesh.receiveShadow = true;
+    mainIslandMesh.castShadow = true;
+    this.islandGroup.add(mainIslandMesh);
+
+    // 3.5 해안선 찰랑이는 하얀 파도 거품 링 & 얕은 라군 글로우 (Coastal Surf Foam)
+    const createFoamBand = (baseR, noiseScale, seed, cx = 0, cz = 0) => {
+      const segs = 128;
+      const fPos = [];
+      const fCols = [];
+      const fIdx = [];
+      const foamCol = new THREE.Color(0xffffff);
+      const aquaCol = new THREE.Color(0x5ef2ff);
+
+      for (let i = 0; i <= segs; i++) {
+        const th = (i / segs) * Math.PI * 2;
+        const rMid = getCoastRadius(th, baseR, noiseScale, seed) * 0.945;
+        const rIn = rMid - 6.5;
+        const rOut = rMid + 14.0;
+        const cos = Math.cos(th), sin = Math.sin(th);
+
+        fPos.push(cos * rIn,  0, sin * rIn);
+        fPos.push(cos * rMid, 0, sin * rMid);
+        fPos.push(cos * rOut, 0, sin * rOut);
+
+        fCols.push(foamCol.r, foamCol.g, foamCol.b);
+        fCols.push(foamCol.r, foamCol.g, foamCol.b);
+        fCols.push(aquaCol.r, aquaCol.g, aquaCol.b);
+      }
+      for (let i = 0; i < segs; i++) {
+        const a = i * 3, b = a + 1, c = a + 2;
+        const d = a + 3, e = a + 4, f = a + 5;
+        fIdx.push(a, d, b,  b, d, e);
+        fIdx.push(b, e, c,  c, e, f);
+      }
+      const fGeo = new THREE.BufferGeometry();
+      fGeo.setAttribute('position', new THREE.Float32BufferAttribute(fPos, 3));
+      fGeo.setAttribute('color', new THREE.Float32BufferAttribute(fCols, 3));
+      fGeo.setIndex(fIdx);
+
+      const fMat = new THREE.MeshBasicMaterial({
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.42,
+        depthWrite: false
+      });
+      const fMesh = new THREE.Mesh(fGeo, fMat);
+      fMesh.position.set(cx, -0.72, cz);
+      this.islandGroup.add(fMesh);
+      this.foamRings.push({ mesh: fMesh, mat: fMat, baseScale: 1.0, phase: seed });
+    };
+    createFoamBand(412, 0.16, 2.2, 0, 0);
+
+    // 4. 바람에 물결치는 5,200개 3D 잔디 & 들꽃 풀밭 (버그 수정 완료 + 지형 높이 완벽 밀착)
     this.swayingGrassSystem = createSwayingGrassSystem(
       stadiumAreas,
-      (x, z) => this.resortPathways.isPointOnRoad(x, z, 2.0)
+      (x, z) => this.resortPathways.isPointOnRoad(x, z, 2.2),
+      getMainIslandHeight
     );
     this.islandGroup.add(this.swayingGrassSystem.mesh);
 
-    // 5. 주변을 둘러싼 아기자기한 열대 부속 섬 5개 (모래 -> 잔디)
+    // 4.5 축제 섬 랜드마크 & 해안 리조트 데코레이션 (대관람차, 빅탑 스테이지, 등대, 마리나 부두, 비치 파라솔, 해안 바위)
+    this.festivalDecorations = createFestivalIslandDecorations(getMainIslandHeight);
+    this.islandGroup.add(this.festivalDecorations.group);
+
+    // 4.7 풍성한 다종 열대 활엽수 & 개화 꽃나무(Flame Tree) & 꽃 관목 군락
+    const lushVegetation = createLushFestivalVegetation(
+      stadiumAreas,
+      (x, z, m) => this.resortPathways.isPointOnRoad(x, z, m),
+      getMainIslandHeight
+    );
+    this.islandGroup.add(lushVegetation);
+
+    // 5. 주변을 둘러싼 입체 열대 부속 섬 5개 (언덕 + 백사장 + 파도 거품)
     const subIslands = [
-      { x: -440, z: -260, r: 80 },
-      { x: -390, z: 310, r: 95 },
-      { x: 380, z: -320, r: 105 },
-      { x: 430, z: 270, r: 85 },
-      { x: 20, z: 460, r: 75 },
+      { x: -465, z: -265, r: 92,  seed: 4 },
+      { x: -415, z: 325,  r: 105, seed: 5 },
+      { x: 405,  z: -330, r: 115, seed: 6 },
+      { x: 450,  z: 275,  r: 95,  seed: 7 },
+      { x: 15,   z: 495,  r: 82,  seed: 8 }
     ];
 
-    subIslands.forEach((isle, idx) => {
-      const subSand = new THREE.Mesh(
-        new THREE.ShapeGeometry(createOrganicShape(isle.r * 1.15, 0.12, 60, idx + 4)),
-        sandMat
+    subIslands.forEach((isle) => {
+      const subGeo = buildSculptedIslandMesh(
+        isle.r, 0.14, isle.seed, 20, 64,
+        (x, z, rn) => {
+          if (rn >= 0.78) {
+            const t = THREE.MathUtils.clamp((rn - 0.78) / 0.22, 0, 1);
+            return -t * t * 2.5;
+          }
+          const dome = Math.cos((rn / 0.78) * Math.PI * 0.5);
+          return dome * (9.5 + (isle.seed % 3) * 3.0) + Math.sin(x * 0.04) * Math.cos(z * 0.04) * 1.8;
+        },
+        true
       );
-      subSand.rotation.x = -Math.PI / 2;
-      subSand.position.set(isle.x, -0.4, isle.z);
-      this.islandGroup.add(subSand);
-
-      const subGrass = new THREE.Mesh(
-        new THREE.ShapeGeometry(createOrganicShape(isle.r, 0.1, 60, idx + 6)),
-        grassMat
-      );
-      subGrass.rotation.x = -Math.PI / 2;
-      subGrass.position.set(isle.x, 0.0, isle.z);
-      subGrass.receiveShadow = true;
-      this.islandGroup.add(subGrass);
+      const subMesh = new THREE.Mesh(subGeo, islandTerrainMat);
+      subMesh.position.set(isle.x, 0, isle.z);
+      subMesh.receiveShadow = true;
+      subMesh.castShadow = true;
+      this.islandGroup.add(subMesh);
+      createFoamBand(isle.r, 0.14, isle.seed, isle.x, isle.z);
     });
 
-    // 6. 리얼 3D 열대 야자수 가로수 및 숲 모델링 (GLB 3D 에셋)
+    // 6. 리얼 3D 열대 야자수 가로수, 숲 & 부속 섬 야자수 (palm_tree.glb + tropical_tree.glb)
     const gltfLoader = new GLTFLoader();
+    const landmarkAvoid = [
+      { x: -105, z: 208, r: 26 },
+      { x: -6,   z: 202, r: 25 },
+      { x: -242, z: -172, r: 18 }
+    ];
+    const isNearLandmark = (x, z) => landmarkAvoid.some((lm) => Math.hypot(x - lm.x, z - lm.z) < lm.r);
+
     gltfLoader.load('assets/models/trees/palm_tree.glb', (gltf) => {
       const palmTemplate = gltf.scene;
       palmTemplate.traverse((child) => {
@@ -478,87 +767,82 @@ class TennisIslandCinematicViewer {
           child.castShadow = true;
           child.receiveShadow = true;
           if (child.material) {
-            child.material.roughness = 0.55;
+            child.material.roughness = 0.52;
             child.material.side = THREE.DoubleSide;
           }
         }
       });
 
-      // 6-A. 가는 길목 주변에 가로수 야자수 정렬 배치 ("길주변에는 나무가 있어")
+      // 6-A. 도로변 & 광장 야자수 가로수
       if (this.resortPathways && this.resortPathways.roadsideTreePositions) {
         this.resortPathways.roadsideTreePositions.forEach((pos) => {
-          // 경기장 돔과의 겹침 방지
           const distToLeft = Math.hypot(pos.x - (-160), pos.z);
           const distToTopRight = Math.hypot(pos.x - 130, pos.z - (-150));
           const distToBottomRight = Math.hypot(pos.x - 130, pos.z - 150);
-          if (distToLeft < 86 || distToTopRight < 84 || distToBottomRight < 84) return;
+          if (distToLeft < 88 || distToTopRight < 86 || distToBottomRight < 86) return;
+          if (isNearLandmark(pos.x, pos.z)) return;
 
+          const ty = getMainIslandHeight(pos.x, pos.z);
           const treeInstance = palmTemplate.clone(true);
-          const scale = 2.4 + Math.random() * 1.1; // 아늑한 휴양지 가로수 크기
-          treeInstance.scale.set(scale, scale * (0.9 + Math.random() * 0.25), scale);
-          treeInstance.position.set(pos.x, 0.0, pos.z);
+          const scale = 2.9 + Math.random() * 1.45;
+          treeInstance.scale.set(scale, scale * (0.92 + Math.random() * 0.28), scale);
+          treeInstance.position.set(pos.x, ty - 0.15, pos.z);
           treeInstance.rotation.y = Math.random() * Math.PI * 2;
-          treeInstance.rotation.z = (Math.random() - 0.5) * 0.10;
-
+          treeInstance.rotation.z = (Math.random() - 0.5) * 0.14;
           this.islandGroup.add(treeInstance);
         });
       }
 
-      // 6-B. 섬 전역의 자연스러운 야자수 숲 (도로 위에는 절대 심지 않음 - "길에는 나무가 없고")
-      for (let i = 0; i < 95; i++) {
+      // 6-B. 섬 전역 해안가 및 리조트 언덕 야자수 군락 (풍성하게 125그루)
+      for (let i = 0; i < 145; i++) {
         const angle = Math.random() * Math.PI * 2;
-        const r = 180 + Math.random() * 195;
+        const r = 75 + Math.pow(Math.random(), 0.72) * 290;
         const tx = Math.cos(angle) * r;
         const tz = Math.sin(angle) * r;
 
-        // 돔 스타디움과의 충돌 방지
         const distToLeft = Math.hypot(tx - (-160), tz);
         const distToTopRight = Math.hypot(tx - 130, tz - (-150));
         const distToBottomRight = Math.hypot(tx - 130, tz - 150);
-        if (distToLeft < 98 || distToTopRight < 95 || distToBottomRight < 95) continue;
+        if (distToLeft < 96 || distToTopRight < 94 || distToBottomRight < 94) continue;
+        if (isNearLandmark(tx, tz)) continue;
+        if (this.resortPathways && this.resortPathways.isPointOnRoad(tx, tz, 9.5)) continue;
 
-        // 도로와의 충돌 방지 (길 위 생성 차단)
-        if (this.resortPathways && this.resortPathways.isPointOnRoad(tx, tz, 8.5)) continue;
+        const ty = getMainIslandHeight(tx, tz);
+        if (ty < -0.5) continue;
 
         const treeInstance = palmTemplate.clone(true);
-        const scale = 2.6 + Math.random() * 1.6; // 높이 13 ~ 21 유닛의 자연스러운 야자수
-        treeInstance.scale.set(scale, scale * (0.9 + Math.random() * 0.25), scale);
-        treeInstance.position.set(tx, 0.0, tz);
+        const scale = 3.1 + Math.random() * 2.0;
+        treeInstance.scale.set(scale, scale * (0.9 + Math.random() * 0.3), scale);
+        treeInstance.position.set(tx, ty - 0.2, tz);
         treeInstance.rotation.y = Math.random() * Math.PI * 2;
-        treeInstance.rotation.z = (Math.random() - 0.5) * 0.12;
-
+        treeInstance.rotation.z = (Math.random() - 0.5) * 0.16;
         this.islandGroup.add(treeInstance);
       }
+
+      // 6-C. 주변 부속 섬 5곳에도 아기자기한 야자수 숲 배치
+      subIslands.forEach((isle) => {
+        for (let k = 0; k < 7; k++) {
+          const a = (k / 7) * Math.PI * 2 + Math.random() * 0.4;
+          const dist = (0.18 + Math.random() * 0.42) * isle.r;
+          const sx = isle.x + Math.cos(a) * dist;
+          const sz = isle.z + Math.sin(a) * dist;
+          const rn = dist / isle.r;
+          const sy = Math.cos((rn / 0.78) * Math.PI * 0.5) * (9.5 + (isle.seed % 3) * 3.0);
+          const treeInstance = palmTemplate.clone(true);
+          const scale = 3.2 + Math.random() * 1.8;
+          treeInstance.scale.set(scale, scale, scale);
+          treeInstance.position.set(sx, sy - 0.5, sz);
+          treeInstance.rotation.y = Math.random() * Math.PI * 2;
+          treeInstance.rotation.z = (Math.random() - 0.5) * 0.18;
+          this.islandGroup.add(treeInstance);
+        }
+      });
     }, undefined, (err) => {
       console.error('Failed to load palm_tree.glb:', err);
     });
 
-    // 7. 먼 바다의 귀여운 리조트 세일보트 (요트)
-    this.boatsGroup = new THREE.Group();
-    const boatHullGeo = new THREE.BoxGeometry(7, 3, 14);
-    const boatHullMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
-    const boatSailGeo = new THREE.ConeGeometry(5, 12, 3);
-    const boatSailMat = new THREE.MeshStandardMaterial({ color: 0xff5533, roughness: 0.4 });
-
-    const boatCoords = [
-      { x: -320, z: 360, rot: 0.5 },
-      { x: 380, z: -80, rot: -1.2 },
-      { x: -80, z: -420, rot: 2.1 }
-    ];
-
-    boatCoords.forEach((bc) => {
-      const boat = new THREE.Group();
-      const hull = new THREE.Mesh(boatHullGeo, boatHullMat);
-      hull.position.y = 0.5;
-      const sail = new THREE.Mesh(boatSailGeo, boatSailMat);
-      sail.position.set(0, 7.5, 0);
-      sail.scale.set(0.3, 1, 1);
-      boat.add(hull);
-      boat.add(sail);
-      boat.position.set(bc.x, -0.2, bc.z);
-      boat.rotation.y = bc.rot;
-      this.boatsGroup.add(boat);
-    });
+    // 7. 유선형 리조트 럭셔리 세일링 요트 선단
+    this.boatsGroup = createLuxuryBoatsGroup();
     this.scene.add(this.boatsGroup);
   }
 
@@ -572,23 +856,23 @@ class TennisIslandCinematicViewer {
     this.scene.add(this.fireworksSystem.group);
   }
 
-  /* 닌텐도 스위치 스포츠 감성: 화사한 앰비언트 스카이라이트 & 쨍한 선샤인 라이팅 */
+  /* 사실적인 태양 직사광 + 하늘 바운스 + 고해상도 크리스피 섀도우 라이팅 */
   initLights() {
-    const hemiLight = new THREE.HemisphereLight(0x7dd3fc, 0x86efac, 1.5);
+    const hemiLight = new THREE.HemisphereLight(0x5ec8ff, 0x3b7a38, 0.92);
     this.scene.add(hemiLight);
     this.hemiLight = hemiLight;
 
-    const sunLight = new THREE.DirectionalLight(0xfff5e6, 2.9);
-    sunLight.position.set(220, 380, 260);
+    const sunLight = new THREE.DirectionalLight(0xfff1d4, 3.6);
+    sunLight.position.set(240, 390, 260);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.width = 4096;
     sunLight.shadow.mapSize.height = 4096;
-    sunLight.shadow.radius = 2.5;
-    sunLight.shadow.camera.near = 50;
-    sunLight.shadow.camera.far = 850;
-    sunLight.shadow.bias = -0.0006;
-    sunLight.shadow.normalBias = 0.05;
-    const d = 320;
+    sunLight.shadow.radius = 2.0;
+    sunLight.shadow.camera.near = 60;
+    sunLight.shadow.camera.far = 1150;
+    sunLight.shadow.bias = -0.00035;
+    sunLight.shadow.normalBias = 0.08;
+    const d = 395;
     sunLight.shadow.camera.left = -d;
     sunLight.shadow.camera.right = d;
     sunLight.shadow.camera.top = d;
@@ -596,8 +880,8 @@ class TennisIslandCinematicViewer {
     this.scene.add(sunLight);
     this.sunLight = sunLight;
 
-    const fillLight = new THREE.DirectionalLight(0x38bdf8, 0.95);
-    fillLight.position.set(-220, 160, -220);
+    const fillLight = new THREE.DirectionalLight(0x38bdf8, 0.36);
+    fillLight.position.set(-240, 170, -240);
     this.scene.add(fillLight);
     this.fillLight = fillLight;
 
@@ -747,11 +1031,15 @@ class TennisIslandCinematicViewer {
     const col = (c) => { if (c && c.isColor) list.push({ t: 'c', c }); };
     const vec = (v) => { if (v && v.isVector3) list.push({ t: 'v', v }); };
 
-    if (this.sky) {
+    if (this.sky && this.sky.material && this.sky.material.uniforms) {
       const u = this.sky.material.uniforms;
-      num(u.turbidity, 'value'); num(u.rayleigh, 'value');
-      num(u.mieCoefficient, 'value'); num(u.mieDirectionalG, 'value');
-      vec(u.sunPosition.value);
+      col(u.uZenithColor.value);
+      col(u.uMidColor.value);
+      col(u.uHorizonColor.value);
+      col(u.uGroundColor.value);
+      col(u.uSunColor.value);
+      vec(u.uSunDir.value);
+      num(u.uSunStrength, 'value');
     }
     if (this.renderer) num(this.renderer, 'toneMappingExposure');
     if (this.starMat) num(this.starMat, 'opacity');
@@ -777,11 +1065,28 @@ class TennisIslandCinematicViewer {
     if (this.resortPathways) {
       const lb = this.resortPathways.lampBulbMaterial;
       if (lb) { col(lb.emissive); num(lb, 'emissiveIntensity'); }
+      const fb = this.resortPathways.fairyBulbMaterial;
+      if (fb) { col(fb.emissive); num(fb, 'emissiveIntensity'); }
+      if (this.resortPathways.fountainLight) light(this.resortPathways.fountainLight);
+      if (this.resortPathways.fountainGlowMat) {
+        col(this.resortPathways.fountainGlowMat.color);
+        num(this.resortPathways.fountainGlowMat, 'opacity');
+      }
       (this.resortPathways.streetLamps || []).forEach((lamp) => {
         if (lamp.glowMat) { col(lamp.glowMat.color); num(lamp.glowMat, 'opacity'); }
         if (lamp.sprite) vec(lamp.sprite.scale);
         if (lamp.light) light(lamp.light);
       });
+      (this.resortPathways.fairyGlowSprites || []).forEach((fg) => {
+        if (fg.glowMat) num(fg.glowMat, 'opacity');
+      });
+      (this.resortPathways.festivalBoothLanterns || []).forEach((bl) => {
+        if (bl.glowMat) num(bl.glowMat, 'opacity');
+      });
+    }
+    if (this.sunCoronaMat) {
+      col(this.sunCoronaMat.color);
+      num(this.sunCoronaMat, 'opacity');
     }
     if (this.stadiumBulbMaterial) { col(this.stadiumBulbMaterial.emissive); num(this.stadiumBulbMaterial, 'emissiveIntensity'); }
     this.stadiumLightMaterials.forEach((m) => { col(m.emissive); num(m, 'emissiveIntensity'); });
@@ -835,37 +1140,69 @@ class TennisIslandCinematicViewer {
   _applyTimeOfDay(mode = 'day') {
     this.currentTod = mode;
 
-    // 0. 대기 산란 하늘 파라미터 (시간대별 태양 고도/방위)
+    // 0. 보정된 물리 대기 스카이 돔 (과노출 없이 깊고 쨍한 코발트 낮 / 황금 노을 / 별빛 야경)
     if (this.sky) {
       const P = {
-        day:    { elev: 38, azim: 150, turb: 1.6,  ray: 3.6, mie: 0.0015, g: 0.80, exp: 0.52 },
-        sunset: { elev: 3,  azim: 200, turb: 8,    ray: 2.4, mie: 0.008, g: 0.90, exp: 0.40 },
-        night:  { elev: -5, azim: 150, turb: 1.0,  ray: 0.55, mie: 0.002, g: 0.70, exp: 0.50 }
+        day: {
+          elev: 35, azim: 118, exp: 1.12, sunStr: 1.0,
+          zenith: 0x0456cf, mid: 0x1999f7, horizon: 0x8ce2ff, ground: 0x0b64ba, sunCol: 0xfff5d4
+        },
+        sunset: {
+          elev: 10.5, azim: 214, exp: 1.08, sunStr: 1.2,
+          zenith: 0x261d6e, mid: 0xb83b7a, horizon: 0xff8c42, ground: 0x4b2352, sunCol: 0xffbf5c
+        },
+        night: {
+          elev: -10, azim: 150, exp: 1.04, sunStr: 0.0,
+          zenith: 0x030a22, mid: 0x091c45, horizon: 0x163678, ground: 0x030c24, sunCol: 0x7aaeff
+        }
       }[mode] || null;
+
       if (P) {
         const phi = THREE.MathUtils.degToRad(90 - P.elev);
         const theta = THREE.MathUtils.degToRad(P.azim);
         this.sunDir.setFromSphericalCoords(1, phi, theta);
         [this.sky, this.skyEnv].forEach((sk) => {
           const u = sk.material.uniforms;
-          u.turbidity.value = P.turb;
-          u.rayleigh.value = P.ray;
-          u.mieCoefficient.value = P.mie;
-          u.mieDirectionalG.value = P.g;
-          u.sunPosition.value.copy(this.sunDir);
+          u.uZenithColor.value.setHex(P.zenith);
+          u.uMidColor.value.setHex(P.mid);
+          u.uHorizonColor.value.setHex(P.horizon);
+          u.uGroundColor.value.setHex(P.ground);
+          u.uSunColor.value.setHex(P.sunCol);
+          u.uSunDir.value.copy(this.sunDir);
+          u.uSunStrength.value = P.sunStr;
         });
-        if (this.renderer) this.renderer.toneMappingExposure = P.exp * 2.4;
+        if (this.renderer) this.renderer.toneMappingExposure = P.exp;
         if (this.starMat) this.starMat.opacity = mode === 'night' ? 0.95 : 0;
 
-        // 태양 광원 방향을 하늘의 태양과 일치 (낮/노을). 밤은 달빛이 위에서
+        // 태양 코로나 위치 & 색상 동기화
+        if (this.sunCoronaSprite && this.sunCoronaMat) {
+          this.sunCoronaSprite.position.copy(this.sunDir).multiplyScalar(2950);
+          if (mode === 'day') {
+            this.sunCoronaMat.color.setHex(0xfff5d0);
+            this.sunCoronaMat.opacity = 0.62;
+          } else if (mode === 'sunset') {
+            this.sunCoronaMat.color.setHex(0xff8c38);
+            this.sunCoronaMat.opacity = 0.92;
+          } else {
+            this.sunCoronaMat.opacity = 0.0;
+          }
+        }
+
+        // 사실적 뭉게구름 시간대별 채색
+        if (this.skyClouds) {
+          if (mode === 'day') this.skyClouds.setTimeOfDayTint(0xffffff, 0.95);
+          else if (mode === 'sunset') this.skyClouds.setTimeOfDayTint(0xff9e66, 0.92);
+          else this.skyClouds.setTimeOfDayTint(0x203568, 0.28);
+        }
+
+        // 태양 광원 방향을 하늘의 태양과 일치 (낮은 입체적인 31도 측광 그림자!)
         if (this.sunLight) {
           if (mode === 'night') {
-            this.sunLight.position.set(-120, 230, -380);
-            if (this.fillLight) this.fillLight.position.set(200, 160, 350);
-          }
-          else {
-            this.sunLight.position.copy(this.sunDir).multiplyScalar(460);
-            if (this.fillLight) this.fillLight.position.set(-220, 160, -220);
+            this.sunLight.position.set(-140, 260, -380);
+            if (this.fillLight) this.fillLight.position.set(220, 160, 340);
+          } else {
+            this.sunLight.position.copy(this.sunDir).multiplyScalar(490);
+            if (this.fillLight) this.fillLight.position.set(-260, 160, -220);
           }
         }
 
@@ -919,47 +1256,59 @@ class TennisIslandCinematicViewer {
       }
     }
 
-    // 2. 환경 조명 & 앰비언스 & 포그 갱신
+    // 2. 환경 조명 & 앰비언스 & 포그 갱신 (화사하고 투명한 야외 하늘 반사광 + 또렷한 측광 그림자 밸런스)
     if (this.hemiLight && this.sunLight && this.fillLight) {
       if (mode === 'day') {
-        this.hemiLight.color.setHex(0x7dd3fc);
-        this.hemiLight.groundColor.setHex(0x86efac);
-        this.hemiLight.intensity = 2.2;
+        this.hemiLight.color.setHex(0x80d4ff);
+        this.hemiLight.groundColor.setHex(0x4ea346);
+        this.hemiLight.intensity = 1.22;
 
-        this.sunLight.color.setHex(0xfff2d6);
-        this.sunLight.intensity = 3.6;
+        this.sunLight.color.setHex(0xfff4d8);
+        this.sunLight.intensity = 3.55;
 
-        this.fillLight.color.setHex(0x38bdf8);
-        this.fillLight.intensity = 0.95;
+        this.fillLight.color.setHex(0x63ccff);
+        this.fillLight.intensity = 0.52;
 
-        if (this.scene.fog) this.scene.fog.color.setHex(0x9bdcff);
-                if (this.waterMesh) { this.waterMesh.material.color.setHex(0x1ec8ff); this.waterMesh.material.roughness = 0.1; this.waterMesh.material.specularIntensity = 1.0; }
+        if (this.scene.fog) this.scene.fog.color.setHex(0x52c2ff);
+        if (this.waterMesh) {
+          this.waterMesh.material.color.setHex(0xffffff);
+          this.waterMesh.material.roughness = 0.13;
+          this.waterMesh.material.specularIntensity = 0.95;
+        }
       } else if (mode === 'sunset') {
-        this.hemiLight.color.setHex(0xf472b6);
-        this.hemiLight.groundColor.setHex(0xd97706);
-        this.hemiLight.intensity = 1.55;
+        this.hemiLight.color.setHex(0xff8ca8);
+        this.hemiLight.groundColor.setHex(0xb05e2e);
+        this.hemiLight.intensity = 1.32;
 
-        this.sunLight.color.setHex(0xff7033);
-        this.sunLight.intensity = 3.3;
+        this.sunLight.color.setHex(0xff8438);
+        this.sunLight.intensity = 3.75;
 
-        this.fillLight.color.setHex(0xc084fc);
-        this.fillLight.intensity = 1.2;
+        this.fillLight.color.setHex(0xb87dff);
+        this.fillLight.intensity = 0.78;
 
-        if (this.scene.fog) this.scene.fog.color.setHex(0xfbcfe8);
-                if (this.waterMesh) { this.waterMesh.material.color.setHex(0x0369a1); this.waterMesh.material.roughness = 0.1; this.waterMesh.material.specularIntensity = 1.0; }
+        if (this.scene.fog) this.scene.fog.color.setHex(0xf7997c);
+        if (this.waterMesh) {
+          this.waterMesh.material.color.setHex(0xc8deff);
+          this.waterMesh.material.roughness = 0.11;
+          this.waterMesh.material.specularIntensity = 1.0;
+        }
       } else if (mode === 'night') {
-        this.hemiLight.color.setHex(0x5b7cff);
-        this.hemiLight.groundColor.setHex(0x1b2f5a);
-        this.hemiLight.intensity = 1.6;
+        this.hemiLight.color.setHex(0x4b70f5);
+        this.hemiLight.groundColor.setHex(0x162952);
+        this.hemiLight.intensity = 0.92;
 
-        this.sunLight.color.setHex(0x9ec5ff);
-        this.sunLight.intensity = 3.3;
+        this.sunLight.color.setHex(0x96c2ff);
+        this.sunLight.intensity = 2.05;
 
-        this.fillLight.color.setHex(0x6d7cff);
-        this.fillLight.intensity = 1.7;
+        this.fillLight.color.setHex(0x5d70fa);
+        this.fillLight.intensity = 0.85;
 
-        if (this.scene.fog) this.scene.fog.color.setHex(0x0b1736);
-                if (this.waterMesh) { this.waterMesh.material.color.setHex(0x06407f); this.waterMesh.material.roughness = 0.14; this.waterMesh.material.specularIntensity = 1.0; }
+        if (this.scene.fog) this.scene.fog.color.setHex(0x0a183b);
+        if (this.waterMesh) {
+          this.waterMesh.material.color.setHex(0x3a6fa8);
+          this.waterMesh.material.roughness = 0.13;
+          this.waterMesh.material.specularIntensity = 1.0;
+        }
       }
     }
 
@@ -1067,6 +1416,42 @@ class TennisIslandCinematicViewer {
           }
         });
       }
+
+      // 축제 페어리 스트링 라이트, 부스 등불, 중앙 분수대 조명 제어
+      const isNight = mode === 'night';
+      const isSunset = mode === 'sunset';
+      if (this.resortPathways.fairyBulbMaterial) {
+        this.resortPathways.fairyBulbMaterial.emissive.setHex(isNight ? 0xffd166 : 0xffb703);
+        this.resortPathways.fairyBulbMaterial.emissiveIntensity = isNight ? 2.4 : isSunset ? 1.15 : 0.12;
+      }
+      (this.resortPathways.fairyGlowSprites || []).forEach((fg) => {
+        if (fg.glowMat) fg.glowMat.opacity = isNight ? 0.78 : isSunset ? 0.42 : 0.0;
+      });
+      (this.resortPathways.festivalBoothLanterns || []).forEach((bl) => {
+        if (bl.glowMat) bl.glowMat.opacity = isNight ? 0.92 : isSunset ? 0.5 : 0.0;
+      });
+      if (this.resortPathways.fountainLight) {
+        this.resortPathways.fountainLight.intensity = isNight ? 3.4 : isSunset ? 1.3 : 0.0;
+        this.resortPathways.fountainLight.color.setHex(isNight ? 0x38e8ff : 0xffcf70);
+      }
+      if (this.resortPathways.fountainGlowMat) {
+        this.resortPathways.fountainGlowMat.opacity = isNight ? 0.65 : isSunset ? 0.28 : 0.0;
+        this.resortPathways.fountainGlowMat.color.setHex(isNight ? 0x67e8f9 : 0xffcf70);
+      }
+      if (this.resortPathways.fountainWaterMat) {
+        this.resortPathways.fountainWaterMat.emissiveIntensity = isNight ? 0.55 : isSunset ? 0.22 : 0.06;
+      }
+    }
+
+    // 축제 랜드마크(대관람차/스테이지/등대) · 열기구 버너 · 폭죽 시간대 반응
+    if (this.festivalDecorations && this.festivalDecorations.setTimeOfDay) {
+      this.festivalDecorations.setTimeOfDay(mode);
+    }
+    if (this.balloonsSystem && this.balloonsSystem.setTimeOfDay) {
+      this.balloonsSystem.setTimeOfDay(mode);
+    }
+    if (this.fireworksSystem && this.fireworksSystem.setTimeOfDay) {
+      this.fireworksSystem.setTimeOfDay(mode);
     }
 
     // 4. 고휘도 LED 전구 머티리얼 발광 조율
@@ -1477,6 +1862,22 @@ class TennisIslandCinematicViewer {
     // 6. 바람에 살랑살랑 흔들리는 조그마한 3D 잔디 풀밭 애니메이션
     if (this.swayingGrassSystem) {
       this.swayingGrassSystem.update(elapsed);
+    }
+
+    // 7. 중앙 축제 분수대 물줄기 & 대관람차/등대 회전 & 해안 파도 거품 일렁임
+    if (this.resortPathways && this.resortPathways.update) {
+      this.resortPathways.update(elapsed);
+    }
+    if (this.festivalDecorations && this.festivalDecorations.update) {
+      this.festivalDecorations.update(elapsed);
+    }
+    if (this.foamRings && this.foamRings.length > 0) {
+      this.foamRings.forEach((fr) => {
+        const pulse = Math.sin(elapsed * 1.45 + fr.phase);
+        const s = 1.0 + pulse * 0.012;
+        fr.mesh.scale.set(s, 1, s);
+        fr.mat.opacity = (this.currentTod === 'night' ? 0.22 : 0.44) + pulse * 0.1;
+      });
     }
 
     // 경기장 간 이동 시 어지럽지 않도록 여유롭고 부드러운 시네마틱 댐핑 (0.042)

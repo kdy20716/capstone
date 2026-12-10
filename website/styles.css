@@ -60,9 +60,9 @@ body {
   pointer-events: none;
   background: radial-gradient(
     ellipse at 50% 50%,
-    transparent 35%,
-    rgba(5, 18, 50, 0.24) 70%,
-    rgba(5, 18, 50, 0.48) 100%
+    transparent 58%,
+    rgba(5, 22, 55, 0.07) 84%,
+    rgba(5, 22, 55, 0.18) 100%
   );
 }
 

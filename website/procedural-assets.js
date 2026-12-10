@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-// 닌텐도 카툰 감성의 소프트 렌즈 글로우 스프라이트 텍스처 (Fake Glow Sprite)
+// 소프트 렌즈 글로우 스프라이트 텍스처 (Fake Glow Sprite)
 export function createGlowSpriteTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 128;
@@ -9,36 +9,34 @@ export function createGlowSpriteTexture() {
 
   const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
   grad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
-  grad.addColorStop(0.18, 'rgba(255, 255, 255, 0.85)');
-  grad.addColorStop(0.45, 'rgba(255, 240, 200, 0.35)');
-  grad.addColorStop(0.75, 'rgba(255, 200, 150, 0.08)');
-  grad.addColorStop(1.0, 'rgba(255, 200, 150, 0)');
+  grad.addColorStop(0.16, 'rgba(255, 252, 235, 0.9)');
+  grad.addColorStop(0.42, 'rgba(255, 236, 185, 0.36)');
+  grad.addColorStop(0.74, 'rgba(255, 200, 140, 0.08)');
+  grad.addColorStop(1.0, 'rgba(255, 200, 140, 0)');
 
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 128, 128);
 
   const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
 /* =========================================================================
-   0. 닌텐도 스포츠 감성 절차적 텍스처 & 3D 스타일라이즈드 에셋 생성기
+   0. 고해상도 절차적 텍스처 & 스카이 구름 생성기 (sRGB 색공간 완벽 적용)
 ========================================================================= */
 
-// 닌텐도 특유의 화사한 2톤 체커보드 잔디 텍스처 (마리오 테니스/골프 리조트 룩)
 export function createNintendoGrassTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 512;
   const ctx = canvas.getContext('2d');
 
-  // 1. 산뜻한 라임 그린 베이스
-  ctx.fillStyle = '#4ade80';
+  ctx.fillStyle = '#3cb043';
   ctx.fillRect(0, 0, 512, 512);
 
-  // 2. 경쾌한 체커보드 잔디 패턴 (마리오 테니스 스타일)
   const tileSize = 64;
-  ctx.fillStyle = '#3ecc6b';
+  ctx.fillStyle = '#339e3c';
   for (let y = 0; y < 512; y += tileSize) {
     for (let x = 0; x < 512; x += tileSize) {
       if ((x / tileSize + y / tileSize) % 2 === 0) {
@@ -47,33 +45,13 @@ export function createNintendoGrassTexture() {
     }
   }
 
-  // 3. 미세한 햇살 반사 풀잎 하이라이트
-  ctx.fillStyle = '#86efac';
-  for (let i = 0; i < 200; i++) {
-    const rx = Math.random() * 512;
-    const ry = Math.random() * 512;
-    const rw = 2 + Math.random() * 3;
-    const rh = 4 + Math.random() * 5;
-    ctx.fillRect(rx, ry, rw, rh);
-  }
-
-  // 4. 귀여운 파스텔 미니 꽃 장식 (동물의 숲 / 닌텐도 리조트 디테일)
-  for (let i = 0; i < 28; i++) {
-    const fx = Math.random() * 512;
-    const fy = Math.random() * 512;
-    // 화이트 꽃잎
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(fx, fy, 2.6, 0, Math.PI * 2);
-    ctx.fill();
-    // 옐로우 꽃술
-    ctx.fillStyle = '#fde047';
-    ctx.beginPath();
-    ctx.arc(fx, fy, 1.2, 0, Math.PI * 2);
-    ctx.fill();
+  ctx.fillStyle = '#6ee765';
+  for (let i = 0; i < 240; i++) {
+    ctx.fillRect(Math.random() * 512, Math.random() * 512, 2 + Math.random() * 3, 4 + Math.random() * 5);
   }
 
   const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.set(38, 38);
@@ -81,97 +59,168 @@ export function createNintendoGrassTexture() {
   return texture;
 }
 
-// 청량하고 맑은 에메랄드 리조트 수면 텍스처 (카툰 코스틱스 웨이브)
+// 맑고 깊이 있는 지중해-열대 바다 수면 커스틱스 & 파동 텍스처
 export function createResortWaterTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 512;
   const ctx = canvas.getContext('2d');
 
-  // 비비드 터콰이즈 & 코발트 그라디언트 베이스
+  // 맑고 화사한 열대 아쿠아 베이스 (과노출 없이 쨍하고 투명한 지중해 에메랄드 톤)
   const grad = ctx.createLinearGradient(0, 0, 512, 512);
-  grad.addColorStop(0, '#0284c7');
-  grad.addColorStop(0.5, '#0ea5e9');
-  grad.addColorStop(1, '#06b6d4');
+  grad.addColorStop(0.0, '#008ed4');
+  grad.addColorStop(0.5, '#0cb5eb');
+  grad.addColorStop(1.0, '#008ed4');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 512);
 
-  // 화사한 물결 하이라이트 (카툰풍 Caustics 웨이브)
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
-  ctx.lineWidth = 3.5;
-  ctx.lineCap = 'round';
-
-  for (let y = 15; y < 512; y += 45) {
+  // 유기적 수면 깊이 패치
+  for (let i = 0; i < 42; i++) {
+    const cx = Math.random() * 512;
+    const cy = Math.random() * 512;
+    const r = 32 + Math.random() * 68;
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+    const bright = i % 2 === 0;
+    g.addColorStop(0, bright ? 'rgba(95, 235, 255, 0.14)' : 'rgba(0, 28, 78, 0.18)');
+    g.addColorStop(1, 'rgba(0, 90, 160, 0)');
+    ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.moveTo(0, y);
-    for (let x = 0; x <= 512; x += 40) {
-      const cy = y + Math.sin((x / 40) * Math.PI) * 10;
-      ctx.lineTo(x, cy);
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 미세한 수면 햇살 리플(Caustics)
+  ctx.strokeStyle = 'rgba(195, 245, 255, 0.2)';
+  ctx.lineWidth = 2.0;
+  ctx.lineCap = 'round';
+  for (let row = 0; row < 14; row++) {
+    const baseY = (row / 14) * 512;
+    ctx.beginPath();
+    for (let x = 0; x <= 512; x += 16) {
+      const t = (x / 512) * Math.PI * 2;
+      const y = baseY + Math.sin(t * 2 + row * 1.1) * 6 + Math.cos(t * 3 - row * 0.7) * 3.5;
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
     }
     ctx.stroke();
   }
 
   const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(50, 50);
+  texture.repeat.set(46, 46);
   texture.anisotropy = 8;
   return texture;
 }
 
-// 코트 중앙에 비치는 부드러운 스포트라이트 조명 풀(Glow) 텍스처 생성기
-function createLightPoolTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d');
+// 사실적인 볼륨감의 태양광 뭉게구름 (부드러운 알파 블렌드 페인터리 스프라이트 클러스터)
+export function createRealisticSkyClouds() {
+  const group = new THREE.Group();
+  group.name = 'realistic_sky_clouds';
 
-  const grad = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
-  grad.addColorStop(0, 'rgba(255, 255, 255, 1.0)');
-  grad.addColorStop(0.25, 'rgba(255, 255, 255, 0.85)');
-  grad.addColorStop(0.55, 'rgba(255, 255, 255, 0.4)');
-  grad.addColorStop(0.85, 'rgba(255, 255, 255, 0.08)');
-  grad.addColorStop(1.0, 'rgba(255, 255, 255, 0)');
+  const cloudTexCanvas = document.createElement('canvas');
+  cloudTexCanvas.width = 256;
+  cloudTexCanvas.height = 256;
+  const ctx = cloudTexCanvas.getContext('2d');
 
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 512, 512);
+  // 햇빛을 받은 상단은 순백, 하단은 은은한 스카이블루 음영이 있는 소프트 구름 퍼프
+  const puffs = [
+    { x: 128, y: 120, r: 78, a: 0.92 },
+    { x: 82,  y: 136, r: 58, a: 0.85 },
+    { x: 174, y: 136, r: 60, a: 0.85 },
+    { x: 108, y: 92,  r: 54, a: 0.88 },
+    { x: 152, y: 96,  r: 50, a: 0.86 },
+    { x: 128, y: 152, r: 68, a: 0.78 }
+  ];
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.ClampToEdgeWrapping;
-  tex.wrapT = THREE.ClampToEdgeWrapping;
-  return tex;
+  puffs.forEach((p) => {
+    const g = ctx.createRadialGradient(p.x, p.y - p.r * 0.22, p.r * 0.08, p.x, p.y, p.r);
+    g.addColorStop(0.0, `rgba(255, 255, 255, ${p.a})`);
+    g.addColorStop(0.55, `rgba(246, 251, 255, ${p.a * 0.72})`);
+    g.addColorStop(0.82, `rgba(210, 232, 250, ${p.a * 0.28})`);
+    g.addColorStop(1.0, 'rgba(200, 226, 248, 0.0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  const cloudTex = new THREE.CanvasTexture(cloudTexCanvas);
+  cloudTex.colorSpace = THREE.SRGBColorSpace;
+
+  const cloudMaterials = [];
+  const cloudSprites = [];
+
+  const cloudCount = 26;
+  for (let i = 0; i < cloudCount; i++) {
+    const angle = (i / cloudCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.22;
+    const radius = 1050 + Math.random() * 1100;
+    const height = 260 + Math.random() * 210;
+
+    const cluster = new THREE.Group();
+    cluster.position.set(Math.cos(angle) * radius, height, Math.sin(angle) * radius);
+
+    const layers = 2 + (i % 3);
+    for (let l = 0; l < layers; l++) {
+      const mat = new THREE.SpriteMaterial({
+        map: cloudTex,
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.78 - l * 0.1,
+        depthWrite: false,
+        fog: true
+      });
+      cloudMaterials.push(mat);
+
+      const sp = new THREE.Sprite(mat);
+      const sx = 240 + Math.random() * 220;
+      const sy = sx * (0.42 + Math.random() * 0.14);
+      sp.scale.set(sx, sy, 1);
+      sp.position.set(
+        (l - (layers - 1) * 0.5) * 75,
+        (Math.random() - 0.35) * 26,
+        (Math.random() - 0.5) * 55
+      );
+      cluster.add(sp);
+      cloudSprites.push(sp);
+    }
+
+    group.add(cluster);
+  }
+
+  return {
+    group,
+    materials: cloudMaterials,
+    setTimeOfDayTint(colorHex, opacityScale = 1.0) {
+      cloudMaterials.forEach((m, idx) => {
+        m.color.setHex(colorHex);
+        m.opacity = (0.76 - (idx % 3) * 0.09) * opacityScale;
+      });
+    }
+  };
 }
 
-// 푹신하고 귀여운 닌텐도 스타일 솜사탕 구름 생성기
 export function createStylizedCloud() {
   const cloud = new THREE.Group();
   const cloudMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    roughness: 0.25,
-    metalness: 0.05,
-    flatShading: true
+    roughness: 0.45,
+    metalness: 0.0
   });
-
-  const puffGeo = new THREE.DodecahedronGeometry(14, 1);
-  const numPuffs = 4 + Math.floor(Math.random() * 3);
-
-  for (let i = 0; i < numPuffs; i++) {
+  const puffGeo = new THREE.SphereGeometry(14, 16, 12);
+  for (let i = 0; i < 4; i++) {
     const puff = new THREE.Mesh(puffGeo, cloudMat);
-    const px = (i - numPuffs / 2) * 13 + (Math.random() - 0.5) * 6;
-    const py = (Math.random() - 0.5) * 6;
-    const pz = (Math.random() - 0.5) * 8;
-    const s = 0.85 + Math.random() * 0.55;
-    puff.position.set(px, py, pz);
-    puff.scale.set(s * 1.25, s * 0.85, s * 1.15);
-    puff.castShadow = true;
+    puff.position.set((i - 1.5) * 12, (Math.random() - 0.5) * 5, (Math.random() - 0.5) * 6);
+    const s = 0.85 + Math.random() * 0.45;
+    puff.scale.set(s * 1.25, s * 0.8, s * 1.1);
     cloud.add(puff);
   }
   return cloud;
 }
 
 /* =========================================================================
-   1. ACE DOME: 거대 돔 형식 외벽 껍데기 모델링
-   (기존 관중석 외벽 깨짐/사각 모서리 완전 커버 & 웅장한 스포츠 돔 건축)
+   1. ACE DOME: 거대 돔 형식 외벽 껍데기 모델링 (경기장 원본 그대로 보존)
 ========================================================================= */
 export function addGrandAceDomeShell(stadiumUnit) {
   const domeGroup = new THREE.Group();
@@ -249,7 +298,6 @@ export function addGrandAceDomeShell(stadiumUnit) {
   domeGroup.add(ledOculus);
 
   // 5. 돔 상부 완만한 유선형 지붕 (원형 오큘러스 개구부로 연결, y: 29.8 ~ 50.5)
-  // 티어 1: 반지름 67.8 -> 60, 높이 8.0
   const domeTier1Geo = new THREE.CylinderGeometry(60, 67.8, 8.0, segments, 1, true);
   const domeTier1 = new THREE.Mesh(domeTier1Geo, whitePanelMat);
   domeTier1.position.y = 33.8;
@@ -257,7 +305,6 @@ export function addGrandAceDomeShell(stadiumUnit) {
   domeTier1.receiveShadow = true;
   domeGroup.add(domeTier1);
 
-  // 티어 2: 반지름 60 -> 50, 높이 8.0
   const domeTier2Geo = new THREE.CylinderGeometry(50, 60, 8.0, segments, 1, true);
   const domeTier2 = new THREE.Mesh(domeTier2Geo, whitePanelMat);
   domeTier2.position.y = 41.8;
@@ -265,7 +312,6 @@ export function addGrandAceDomeShell(stadiumUnit) {
   domeTier2.receiveShadow = true;
   domeGroup.add(domeTier2);
 
-  // 티어 3: 반지름 50 -> 43, 높이 4.5 (상단 거대 원형 구멍 림)
   const domeTier3Geo = new THREE.CylinderGeometry(43, 50, 4.5, segments, 1, true);
   const domeTier3 = new THREE.Mesh(domeTier3Geo, whitePanelMat);
   domeTier3.position.y = 48.0;
@@ -273,7 +319,7 @@ export function addGrandAceDomeShell(stadiumUnit) {
   domeTier3.receiveShadow = true;
   domeGroup.add(domeTier3);
 
-  // 6. 센터코트 스카이라이트 거대 원형 오큘러스 림 (천장 동그라미 구멍 테두리)
+  // 6. 센터코트 스카이라이트 거대 원형 오큘러스 림
   const oculusGeo = new THREE.RingGeometry(41, 43.8, segments);
   const oculusMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
@@ -286,7 +332,6 @@ export function addGrandAceDomeShell(stadiumUnit) {
   oculus.position.y = 50.5;
   domeGroup.add(oculus);
 
-  // 오큘러스 글래스 링 (반경 39 ~ 41)
   const glassGeo = new THREE.RingGeometry(39, 41, segments);
   const glassMat = new THREE.MeshStandardMaterial({
     color: 0x38bdf8,
@@ -301,7 +346,7 @@ export function addGrandAceDomeShell(stadiumUnit) {
   glass.position.y = 50.48;
   domeGroup.add(glass);
 
-  // 7. 돔 외곽 원기둥 수직 건축 기둥 루버 (높이 29.0으로 시원하게 증대)
+  // 7. 돔 외곽 원기둥 수직 건축 기둥 루버
   const colGeo = new THREE.BoxGeometry(1.1, 29.0, 2.5);
   const colMat = new THREE.MeshStandardMaterial({
     color: 0x0284c7,
@@ -319,7 +364,7 @@ export function addGrandAceDomeShell(stadiumUnit) {
     domeGroup.add(col);
   }
 
-  // 8. 4대 메인 출입구 파빌리온 (높이 12.0)
+  // 8. 4대 메인 출입구 파빌리온
   const gateGeo = new THREE.BoxGeometry(6.0, 12.0, 4.0);
   const gateMat = new THREE.MeshStandardMaterial({ color: 0x0077e6, roughness: 0.4 });
   const gateGlassMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.8 });
@@ -344,163 +389,334 @@ export function addGrandAceDomeShell(stadiumUnit) {
 }
 
 /* =========================================================================
-   2. 닌텐도 스위치 스포츠 감성 알록달록 하늘 풍선 (Floating Balloons)
+   2. 축제 열기구(Hot Air Balloons) & 펄 메탈릭 축제 풍선 클러스터
 ========================================================================= */
+function createHotAirBalloonTexture(palette) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+
+  const stripes = 12;
+  const stripeW = canvas.width / stripes;
+  for (let i = 0; i < stripes; i++) {
+    ctx.fillStyle = palette[i % palette.length];
+    ctx.fillRect(i * stripeW, 0, stripeW + 1, canvas.height);
+  }
+
+  // 수평 골드/화이트 축제 장식 띠 & 지그재그 페스티벌 패턴
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 108, 512, 10);
+  ctx.fillRect(0, 146, 512, 10);
+  ctx.fillStyle = '#ffd166';
+  ctx.fillRect(0, 118, 512, 28);
+
+  // 다이아몬드 축제 문양
+  ctx.fillStyle = palette[0];
+  for (let x = 0; x < 512; x += 32) {
+    ctx.beginPath();
+    ctx.moveTo(x + 16, 121);
+    ctx.lineTo(x + 28, 132);
+    ctx.lineTo(x + 16, 143);
+    ctx.lineTo(x + 4, 132);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 세로 봉제선 음영 (입체감)
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.16)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i <= stripes; i++) {
+    ctx.beginPath();
+    ctx.moveTo(i * stripeW, 0);
+    ctx.lineTo(i * stripeW, canvas.height);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
 export function createFloatingBalloonsGroup() {
   const balloonsRoot = new THREE.Group();
   balloonsRoot.name = 'floating_balloons_root';
 
-  const balloonColors = [
-    0xff3366, // 비비드 스트로베리
-    0xffbb00, // 골든 옐로우
-    0x00d4ff, // 맑은 스카이블루
-    0x2ec4b6, // 에메랄드 민트
-    0xff70a6, // 파스텔 핑크
-    0x8338ec, // 바이올렛
-    0xff5400, // 네온 오렌지
-    0x70e000  // 라임 그린
+  const glowTex = createGlowSpriteTexture();
+  const balloonItems = [];
+  const hotAirBurners = [];
+
+  // ---- A. 대형 축제 열기구 7기 (섬 상공의 압도적인 축제 실루엣) ----
+  // LatheGeometry로 실제 열기구 실루엣 제작
+  const lathePts = [];
+  for (let i = 0; i <= 24; i++) {
+    const t = i / 24; // 0 = 하단 목, 1 = 최상단
+    let r;
+    if (t < 0.25) {
+      r = 2.4 + (t / 0.25) * 4.8;
+    } else {
+      const u = (t - 0.25) / 0.75;
+      r = Math.sin(u * Math.PI * 0.88 + 0.35) * 11.2;
+    }
+    const y = t * 23.0;
+    lathePts.push(new THREE.Vector2(Math.max(0.01, r), y));
+  }
+  const envelopeGeo = new THREE.LatheGeometry(lathePts, 28);
+  const basketGeo = new THREE.BoxGeometry(3.8, 3.0, 3.8);
+  const basketRimGeo = new THREE.BoxGeometry(4.2, 0.5, 4.2);
+  const basketMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.85, metalness: 0.05 });
+  const basketRimMat = new THREE.MeshStandardMaterial({ color: 0x5c3818, roughness: 0.75, metalness: 0.1 });
+  const ropeMat = new THREE.MeshStandardMaterial({ color: 0xd6c3a5, roughness: 0.8 });
+  const ropeGeo = new THREE.CylinderGeometry(0.08, 0.08, 5.2, 6);
+
+  const hotAirConfigs = [
+    { x: -245, y: 86,  z: 75,   scale: 1.28, palette: ['#e6194b', '#fff8eb', '#ffb703'] },
+    { x: -165, y: 114, z: -145, scale: 1.40, palette: ['#0077b6', '#fff8eb', '#ff9f1c'] },
+    { x: 225,  y: 96,  z: -60,  scale: 1.32, palette: ['#f75c03', '#ffd166', '#00a896'] },
+    { x: 215,  y: 90,  z: 190,  scale: 1.20, palette: ['#7209b7', '#f72585', '#ffbe0b'] },
+    { x: 10,   y: 126, z: -190, scale: 1.44, palette: ['#d90429', '#ffb703', '#0077b6'] },
+    { x: -95,  y: 104, z: 235,  scale: 1.15, palette: ['#00b894', '#fff8eb', '#e63946'] },
+    { x: 115,  y: 122, z: -260, scale: 1.36, palette: ['#fb5607', '#ffbe0b', '#3a86ff'] }
   ];
 
-  const balloonSphereGeo = new THREE.SphereGeometry(2.4, 16, 14);
-  balloonSphereGeo.scale(1.0, 1.28, 1.0); // 계란형 볼륨
+  hotAirConfigs.forEach((cfg, idx) => {
+    const hab = new THREE.Group();
+    const envTex = createHotAirBalloonTexture(cfg.palette);
+    const envMat = new THREE.MeshPhysicalMaterial({
+      map: envTex,
+      roughness: 0.36,
+      metalness: 0.02,
+      clearcoat: 0.25,
+      clearcoatRoughness: 0.3,
+      emissive: new THREE.Color(0xff9b38),
+      emissiveIntensity: 0.04,
+      side: THREE.DoubleSide
+    });
 
-  const knotGeo = new THREE.ConeGeometry(0.55, 0.65, 8);
+    const envelope = new THREE.Mesh(envelopeGeo, envMat);
+    envelope.castShadow = true;
+    envelope.receiveShadow = true;
+    hab.add(envelope);
 
+    // 위커 바스켓
+    const basket = new THREE.Mesh(basketGeo, basketMat);
+    basket.position.y = -4.2;
+    basket.castShadow = true;
+    hab.add(basket);
+
+    const rim = new THREE.Mesh(basketRimGeo, basketRimMat);
+    rim.position.y = -2.6;
+    hab.add(rim);
+
+    // 4가닥 로프
+    const ropeOffsets = [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]];
+    ropeOffsets.forEach(([rx, rz]) => {
+      const rope = new THREE.Mesh(ropeGeo, ropeMat);
+      rope.position.set(rx, -0.3, rz);
+      hab.add(rope);
+    });
+
+    // 열기구 내부 버너 불꽃 글로우 (노을/밤에 주황빛으로 따뜻하게 은은히 발광)
+    const burnerGlowMat = new THREE.SpriteMaterial({
+      map: glowTex,
+      color: 0xffaa33,
+      transparent: true,
+      opacity: 0.18,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const burnerSprite = new THREE.Sprite(burnerGlowMat);
+    burnerSprite.position.y = 3.0;
+    burnerSprite.scale.set(16, 16, 1);
+    hab.add(burnerSprite);
+
+    hab.position.set(cfg.x, cfg.y, cfg.z);
+    hab.scale.setScalar(cfg.scale);
+    balloonsRoot.add(hab);
+
+    hotAirBurners.push({ envMat, burnerGlowMat, burnerSprite, phase: idx * 1.3 });
+    balloonItems.push({
+      group: hab,
+      baseY: cfg.y,
+      amp: 4.5,
+      speed: 0.48 + (idx % 3) * 0.1,
+      phase: idx * 1.15,
+      spin: 0.08 * (idx % 2 === 0 ? 1 : -1)
+    });
+  });
+
+  // ---- B. 햇살에 반짝이는 클리어코트 축제 풍선 다발 (경기장/광장 주변 상공) ----
+  const balloonColors = [
+    0xff2a5f, // 크림슨 로즈
+    0xffbe0b, // 골든 썬
+    0x00c8ff, // 크리스탈 시안
+    0x06d6a0, // 에메랄드 민트
+    0xff6b35, // 선셋 코랄
+    0x9b5de5, // 페스티벌 바이올렛
+    0xff4d8d, // 비비드 핑크
+    0x65e817  // 라임 그린
+  ];
+
+  const balloonSphereGeo = new THREE.SphereGeometry(2.2, 20, 16);
+  balloonSphereGeo.scale(1.0, 1.24, 1.0);
+  const knotGeo = new THREE.ConeGeometry(0.45, 0.55, 8);
   const stringMat = new THREE.LineBasicMaterial({
     color: 0xffffff,
     transparent: true,
-    opacity: 0.75
+    opacity: 0.65
   });
 
-  const balloonItems = [];
+  function createBalloonCluster(colors, baseScale = 1.0) {
+    const cluster = new THREE.Group();
+    const offsets = [
+      { x: 0, y: 1.5, z: 0 },
+      { x: -2.4, y: -0.6, z: 1.4 },
+      { x: 2.3, y: -0.3, z: -1.2 }
+    ];
 
-  function createSingleBalloon(colorHex, scale = 1.0) {
-    const single = new THREE.Group();
-    const mat = new THREE.MeshStandardMaterial({
-      color: colorHex,
-      roughness: 0.22,
-      metalness: 0.15,
-      emissive: colorHex,
-      emissiveIntensity: 0.12
+    colors.forEach((colHex, i) => {
+      const single = new THREE.Group();
+      const mat = new THREE.MeshPhysicalMaterial({
+        color: colHex,
+        roughness: 0.14,
+        metalness: 0.08,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.08,
+        emissive: colHex,
+        emissiveIntensity: 0.08
+      });
+      const body = new THREE.Mesh(balloonSphereGeo, mat);
+      body.castShadow = true;
+      single.add(body);
+
+      const knot = new THREE.Mesh(knotGeo, mat);
+      knot.rotation.x = Math.PI;
+      knot.position.y = -2.75;
+      single.add(knot);
+
+      const pts = [
+        new THREE.Vector3(0, -2.9, 0),
+        new THREE.Vector3(-offsets[i].x * 0.45, -6.5, -offsets[i].z * 0.45),
+        new THREE.Vector3(-offsets[i].x, -11.0, -offsets[i].z)
+      ];
+      single.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), stringMat));
+
+      single.position.set(offsets[i].x, offsets[i].y, offsets[i].z);
+      cluster.add(single);
     });
 
-    const body = new THREE.Mesh(balloonSphereGeo, mat);
-    body.castShadow = true;
-    single.add(body);
-
-    const knot = new THREE.Mesh(knotGeo, mat);
-    knot.rotation.x = Math.PI;
-    knot.position.y = -3.0;
-    single.add(knot);
-
-    // 살랑거리는 실 (String)
-    const points = [
-      new THREE.Vector3(0, -3.2, 0),
-      new THREE.Vector3(0.3, -4.8, 0.1),
-      new THREE.Vector3(-0.2, -6.5, -0.1),
-      new THREE.Vector3(0.1, -8.2, 0.15)
-    ];
-    const stringGeo = new THREE.BufferGeometry().setFromPoints(points);
-    const line = new THREE.Line(stringGeo, stringMat);
-    single.add(line);
-
-    single.scale.setScalar(scale);
-    return single;
+    cluster.scale.setScalar(baseScale);
+    return cluster;
   }
 
-  // 풍선 사이사이 간격을 넉넉히 띄워 겹치지 않게 섬 하늘 전역에 분산 배치 (최소 거리 28 유닛 이상 확보)
-  const wellSpacedAnchors = [
-    { x: -165, y: 72, z: 70 },
-    { x: -130, y: 96, z: -60 },
-    { x: -195, y: 82, z: -25 },
-    { x: 95,   y: 76, z: -165 },
-    { x: 155,  y: 94, z: -105 },
-    { x: 175,  y: 112, z: -175 },
-    { x: 95,   y: 74, z: 165 },
-    { x: 155,  y: 95, z: 115 },
-    { x: 175,  y: 108, z: 185 },
-    { x: 0,    y: 88, z: 0 },
-    { x: -45,  y: 102, z: 75 },
-    { x: 45,   y: 82, z: -65 },
-    { x: -85,  y: 108, z: -135 },
-    { x: 85,   y: 80, z: 65 },
-    { x: -115, y: 92, z: 145 },
-    { x: 55,   y: 108, z: 145 },
-    { x: -75,  y: 84, z: -45 },
-    { x: 95,   y: 98, z: -45 },
-    { x: -215, y: 90, z: 35 },
-    { x: 205,  y: 88, z: 75 },
-    { x: -35,  y: 118, z: -95 },
-    { x: 35,   y: 115, z: 95 }
+  const clusterAnchors = [
+    { x: -58,  y: 42, z: 42 },
+    { x: 56,   y: 46, z: -48 },
+    { x: 48,   y: 44, z: 54 },
+    { x: -135, y: 66, z: 95 },
+    { x: -120, y: 74, z: -98 },
+    { x: 145,  y: 72, z: -60 },
+    { x: 155,  y: 68, z: 62 },
+    { x: -25,  y: 52, z: 165 },
+    { x: 25,   y: 56, z: -145 },
+    { x: -195, y: 64, z: -42 },
+    { x: 88,   y: 66, z: 195 },
+    { x: -75,  y: 60, z: -130 }
   ];
 
-  wellSpacedAnchors.forEach((pos, idx) => {
-    const color = balloonColors[idx % balloonColors.length];
-    const b = createSingleBalloon(color, 1.05 + (idx % 3) * 0.16);
-    b.position.set(pos.x, pos.y, pos.z);
-    b.rotation.z = (Math.random() - 0.5) * 0.18;
-    balloonsRoot.add(b);
+  clusterAnchors.forEach((pos, idx) => {
+    const cols = [
+      balloonColors[idx % balloonColors.length],
+      balloonColors[(idx + 2) % balloonColors.length],
+      balloonColors[(idx + 5) % balloonColors.length]
+    ];
+    const cl = createBalloonCluster(cols, 0.9 + (idx % 3) * 0.14);
+    cl.position.set(pos.x, pos.y, pos.z);
+    balloonsRoot.add(cl);
 
     balloonItems.push({
-      group: b,
+      group: cl,
       baseY: pos.y,
-      speed: 0.9 + (idx % 5) * 0.18,
-      phase: idx * 0.85
+      amp: 2.8,
+      speed: 0.95 + (idx % 4) * 0.18,
+      phase: idx * 0.9,
+      spin: 0
     });
   });
 
   return {
     group: balloonsRoot,
+    hotAirBurners,
     update(elapsed) {
       balloonItems.forEach((item) => {
-        // 부드럽게 오르내리는 부력 바운스 & 바람에 살랑이는 흔들림
-        item.group.position.y = item.baseY + Math.sin(elapsed * item.speed + item.phase) * 3.8;
-        item.group.rotation.z = Math.sin(elapsed * (item.speed * 0.75) + item.phase) * 0.12;
-        item.group.rotation.x = Math.cos(elapsed * (item.speed * 0.6) + item.phase) * 0.08;
+        item.group.position.y = item.baseY + Math.sin(elapsed * item.speed + item.phase) * item.amp;
+        item.group.rotation.z = Math.sin(elapsed * (item.speed * 0.72) + item.phase) * 0.08;
+        item.group.rotation.x = Math.cos(elapsed * (item.speed * 0.58) + item.phase) * 0.05;
+        if (item.spin) item.group.rotation.y += item.spin * 0.004;
+      });
+      // 열기구 버너의 자연스러운 불꽃 일렁임
+      hotAirBurners.forEach((b) => {
+        const flicker = 0.82 + 0.18 * Math.sin(elapsed * 5.2 + b.phase);
+        if (b._targetEmissive !== undefined) {
+          b.envMat.emissiveIntensity = b._targetEmissive * flicker;
+          b.burnerGlowMat.opacity = b._targetOpacity * flicker;
+        }
+      });
+    },
+    setTimeOfDay(mode) {
+      const isNight = mode === 'night';
+      const isSunset = mode === 'sunset';
+      const targetEmissive = isNight ? 0.65 : isSunset ? 0.32 : 0.04;
+      const targetOpacity = isNight ? 0.95 : isSunset ? 0.55 : 0.12;
+      hotAirBurners.forEach((b) => {
+        b._targetEmissive = targetEmissive;
+        b._targetOpacity = targetOpacity;
+        b.envMat.emissiveIntensity = targetEmissive;
+        b.burnerGlowMat.opacity = targetOpacity;
       });
     }
   };
 }
 
 /* =========================================================================
-   3. 하늘에 쉼 없이 펑펑 터지는 축제 폭죽 시스템 (Continuous Fireworks System)
+   3. 축제 폭죽 & 공중 햇살 컨페티 시스템 (Fireworks + Day Confetti)
 ========================================================================= */
 export function createFestiveFireworksSystem() {
   const fireworksRoot = new THREE.Group();
   fireworksRoot.name = 'festive_fireworks_root';
 
-  // 불꽃 입자 텍스처 (중심은 눈부시게 밝고 외곽은 부드럽게 퍼지는 글로우 스파크)
   const sparkCanvas = document.createElement('canvas');
   sparkCanvas.width = 64;
   sparkCanvas.height = 64;
   const sCtx = sparkCanvas.getContext('2d');
   const grad = sCtx.createRadialGradient(32, 32, 0, 32, 32, 32);
   grad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
-  grad.addColorStop(0.2, 'rgba(255, 255, 255, 0.95)');
-  grad.addColorStop(0.55, 'rgba(255, 240, 200, 0.45)');
-  grad.addColorStop(1.0, 'rgba(255, 240, 200, 0.0)');
+  grad.addColorStop(0.22, 'rgba(255, 252, 235, 0.95)');
+  grad.addColorStop(0.55, 'rgba(255, 230, 175, 0.42)');
+  grad.addColorStop(1.0, 'rgba(255, 220, 160, 0.0)');
   sCtx.fillStyle = grad;
   sCtx.fillRect(0, 0, 64, 64);
   const sparkTex = new THREE.CanvasTexture(sparkCanvas);
+  sparkTex.colorSpace = THREE.SRGBColorSpace;
 
   const fireworkColors = [
-    new THREE.Color(0xffd700), // 샴페인 골드
-    new THREE.Color(0x00f5ff), // 일렉트릭 시안
-    new THREE.Color(0xff007f), // 네온 마젠타
-    new THREE.Color(0x39ff14), // 에메랄드 라임
-    new THREE.Color(0xff5500), // 비비드 오렌지
-    new THREE.Color(0xbf00ff), // 로얄 바이올렛
-    new THREE.Color(0x38bdf8), // 맑은 스카이 블루
-    new THREE.Color(0xffffff), // 퓨어 다이아몬드 화이트
-    new THREE.Color(0xff2a85), // 핫 핑크
-    new THREE.Color(0xfacc15), // 비비드 옐로우
+    new THREE.Color(0xffd700),
+    new THREE.Color(0x00f5ff),
+    new THREE.Color(0xff1e7a),
+    new THREE.Color(0x40ff30),
+    new THREE.Color(0xff6b00),
+    new THREE.Color(0xc43dff),
+    new THREE.Color(0x38bdf8),
+    new THREE.Color(0xffffff),
+    new THREE.Color(0xfacc15)
   ];
 
-  // 동시 활성화 폭죽 슬롯 (7개 동시 순환 연쇄 폭발)
-  const BURST_COUNT = 7;
-  const PARTICLES_PER_BURST = 85;
-
+  const BURST_COUNT = 8;
+  const PARTICLES_PER_BURST = 95;
   const bursts = [];
+  let todIntensity = 0.55; // 낮에는 깔끔하게, 노을/밤에는 화려하게
 
   for (let b = 0; b < BURST_COUNT; b++) {
     const geo = new THREE.BufferGeometry();
@@ -511,7 +727,7 @@ export function createFestiveFireworksSystem() {
     geo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
 
     const mat = new THREE.PointsMaterial({
-      size: 7.2,
+      size: 7.5,
       map: sparkTex,
       vertexColors: true,
       transparent: true,
@@ -524,11 +740,9 @@ export function createFestiveFireworksSystem() {
     fireworksRoot.add(pointsMesh);
 
     const velocities = [];
-    for (let i = 0; i < PARTICLES_PER_BURST; i++) {
-      velocities.push(new THREE.Vector3());
-    }
+    for (let i = 0; i < PARTICLES_PER_BURST; i++) velocities.push(new THREE.Vector3());
 
-    const burstObj = {
+    bursts.push({
       mesh: pointsMesh,
       geo,
       mat,
@@ -537,30 +751,27 @@ export function createFestiveFireworksSystem() {
       velocities,
       center: new THREE.Vector3(),
       life: 0,
-      maxLife: 1.8 + Math.random() * 0.5,
-      timer: (b / BURST_COUNT) * 1.6, // 시간차를 두고 계속 펑펑 터지도록 스태거 오프셋
+      maxLife: 1.9 + Math.random() * 0.5,
+      timer: (b / BURST_COUNT) * 1.5,
       active: false
-    };
-
-    bursts.push(burstObj);
+    });
   }
 
   function triggerBurst(burst) {
-    // 3대 경기장 및 중앙 해변, 언덕 상공의 다채로운 타겟 좌표
     const targetSpots = [
-      { x: -160, z: -10 }, // 테니스 경기장 상공
-      { x: -130, z: 40 },  // 테니스 앞바다 상공
-      { x: 130,  z: -150 },// 볼링 경기장 상공
-      { x: 90,   z: -80 }, // 볼링-중앙 사이 상공
-      { x: 130,  z: 150 }, // 검술 아레나 상공
-      { x: 80,   z: 90 },  // 검술 해안 상공
-      { x: 0,    z: -60 }, // 중앙 만(bay) 요트 상공
-      { x: -20,  z: 120 }, // 남쪽 리조트 빌라 상공
+      { x: -165, z: -15 },
+      { x: -120, z: 55 },
+      { x: 130,  z: -155 },
+      { x: 95,   z: -75 },
+      { x: 135,  z: 145 },
+      { x: 75,   z: 85 },
+      { x: 0,    z: -45 },
+      { x: -45,  z: 120 }
     ];
     const spot = targetSpots[Math.floor(Math.random() * targetSpots.length)];
-    const cx = spot.x + (Math.random() - 0.5) * 70;
-    const cy = 130 + Math.random() * 110; // 높이 130 ~ 240
-    const cz = spot.z + (Math.random() - 0.5) * 70;
+    const cx = spot.x + (Math.random() - 0.5) * 65;
+    const cy = 128 + Math.random() * 105;
+    const cz = spot.z + (Math.random() - 0.5) * 65;
     burst.center.set(cx, cy, cz);
 
     const primaryColor = fireworkColors[Math.floor(Math.random() * fireworkColors.length)];
@@ -571,21 +782,18 @@ export function createFestiveFireworksSystem() {
       burst.posArr[i * 3 + 1] = cy;
       burst.posArr[i * 3 + 2] = cz;
 
-      // 구형 3D 방사 속도
       const phi = Math.random() * Math.PI * 2;
       const cosTheta = Math.random() * 2 - 1;
       const sinTheta = Math.sqrt(1 - cosTheta * cosTheta);
-      const speed = 24 + Math.random() * 28;
+      const speed = 26 + Math.random() * 26;
 
       burst.velocities[i].set(
         sinTheta * Math.cos(phi) * speed,
-        cosTheta * speed + 8.0, // 약간의 상향 추진력
+        cosTheta * speed + 9.0,
         sinTheta * Math.sin(phi) * speed
       );
 
-      // 투톤 컬러 블렌딩
-      const mixRatio = Math.random();
-      const sparkColor = primaryColor.clone().lerp(secondaryColor, mixRatio);
+      const sparkColor = primaryColor.clone().lerp(secondaryColor, Math.random());
       burst.colArr[i * 3] = sparkColor.r;
       burst.colArr[i * 3 + 1] = sparkColor.g;
       burst.colArr[i * 3 + 2] = sparkColor.b;
@@ -595,38 +803,36 @@ export function createFestiveFireworksSystem() {
     burst.geo.attributes.color.needsUpdate = true;
     burst.life = 0;
     burst.active = true;
-    burst.mat.opacity = 1.0;
+    burst.mat.opacity = todIntensity;
   }
 
   return {
     group: fireworksRoot,
+    setTimeOfDay(mode) {
+      todIntensity = mode === 'night' ? 1.0 : mode === 'sunset' ? 0.88 : 0.52;
+    },
     update(delta) {
       bursts.forEach((b) => {
         if (!b.active) {
           b.timer -= delta;
-          if (b.timer <= 0) {
-            triggerBurst(b);
-          }
+          if (b.timer <= 0) triggerBurst(b);
         } else {
           b.life += delta;
           const progress = b.life / b.maxLife;
-
           if (progress >= 1.0) {
             b.active = false;
             b.mat.opacity = 0.0;
-            b.timer = 0.15 + Math.random() * 0.55; // 잠시 후 다시 연속 폭발!
+            b.timer = 0.18 + Math.random() * 0.55;
           } else {
-            // 페이드 아웃 & 반짝이는 트윙클
             const alpha = 1.0 - progress * progress;
-            const flicker = 0.88 + Math.sin(b.life * 32) * 0.12;
-            b.mat.opacity = Math.max(0, alpha * flicker);
-            b.mat.size = 7.2 * (1.0 - progress * 0.35);
+            const flicker = 0.86 + Math.sin(b.life * 34) * 0.14;
+            b.mat.opacity = Math.max(0, alpha * flicker * todIntensity);
+            b.mat.size = (todIntensity > 0.8 ? 8.2 : 6.2) * (1.0 - progress * 0.32);
 
             for (let i = 0; i < PARTICLES_PER_BURST; i++) {
-              // 중력 & 공기 저항
-              b.velocities[i].y -= 9.8 * 1.7 * delta;
-              b.velocities[i].x *= 0.976;
-              b.velocities[i].z *= 0.976;
+              b.velocities[i].y -= 9.8 * 1.65 * delta;
+              b.velocities[i].x *= 0.975;
+              b.velocities[i].z *= 0.975;
 
               b.posArr[i * 3] += b.velocities[i].x * delta;
               b.posArr[i * 3 + 1] += b.velocities[i].y * delta;
@@ -641,96 +847,124 @@ export function createFestiveFireworksSystem() {
 }
 
 /* =========================================================================
-   4. 바람에 살랑살랑 흔들리는 조그마한 3D 잔디 풀밭 시스템 (Instanced Grass Tufts)
+   4. 바람에 물결치는 리얼 3D 잔디 & 들꽃 풀밭 (버그 수정 + 5,500개 멀티톤 인스턴싱)
 ========================================================================= */
-export function createSwayingGrassSystem(stadiumCenters = [], isRoadCollision = null) {
+export function createSwayingGrassSystem(stadiumCenters = [], isRoadCollision = null, getTerrainHeight = null) {
+  const group = new THREE.Group();
+  group.name = 'swaying_grass_and_flowers';
+
   const geom = new THREE.BufferGeometry();
   const positions = [];
   const normals = [];
   const uvs = [];
+  const colors = [];
 
-  const bladeCount = 3;
+  const bladeCount = 4;
   for (let b = 0; b < bladeCount; b++) {
-    const angle = (b / bladeCount) * Math.PI;
+    const angle = (b / bladeCount) * Math.PI + (b % 2) * 0.25;
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
-    const w = 0.45;
-    const h = 1.7;
+    const w = 0.42;
+    const h = 1.65 + (b % 2) * 0.45;
+    const lean = 0.22;
 
-    // Triangle 1
-    positions.push(-w * cos, 0, -w * sin);
-    normals.push(-sin, 0.2, cos);
-    uvs.push(0, 0);
+    // 뿌리쪽은 깊은 숲그늘 그린, 끝쪽은 햇살 머금은 리얼 잔디 그린
+    const cRoot = [0.14, 0.34, 0.11];
+    const cTip  = [0.46, 0.72, 0.20];
 
-    positions.push(w * cos, 0, w * sin);
-    normals.push(-sin, 0.2, cos);
-    uvs.push(1, 0);
+    // 앞면
+    positions.push(-w * cos, 0, -w * sin,  w * cos, 0, w * sin,  lean * cos, h, lean * sin);
+    normals.push(-sin, 0.45, cos,  -sin, 0.45, cos,  0, 1, 0);
+    uvs.push(0, 0,  1, 0,  0.5, 1);
+    colors.push(...cRoot, ...cRoot, ...cTip);
 
-    positions.push(0.12 * cos, h, 0.12 * sin);
-    normals.push(-sin, 0.2, cos);
-    uvs.push(0.5, 1);
-
-    // Triangle 2 (back face)
-    positions.push(w * cos, 0, w * sin);
-    normals.push(sin, 0.2, -cos);
-    uvs.push(1, 0);
-
-    positions.push(-w * cos, 0, -w * sin);
-    normals.push(sin, 0.2, -cos);
-    uvs.push(0, 0);
-
-    positions.push(0.12 * cos, h, 0.12 * sin);
-    normals.push(sin, 0.2, -cos);
-    uvs.push(0.5, 1);
+    // 뒷면
+    positions.push(w * cos, 0, w * sin,  -w * cos, 0, -w * sin,  lean * cos, h, lean * sin);
+    normals.push(sin, 0.45, -cos,  sin, 0.45, -cos,  0, 1, 0);
+    uvs.push(1, 0,  0, 0,  0.5, 1);
+    colors.push(...cRoot, ...cRoot, ...cTip);
   }
 
   geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geom.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
   geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geom.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
 
-  // Grass Material with GPU Vertex Wind Animation
   const grassMat = new THREE.MeshStandardMaterial({
-    color: 0x42b22e,
+    color: 0xffffff,
+    vertexColors: true,
     roughness: 0.72,
-    metalness: 0.04,
+    metalness: 0.02,
     side: THREE.DoubleSide
   });
 
+  // 기존 버그(\${shader.vertexShader}) 완벽 수정 + 인스턴스 월드좌표 기반 바람 파동
   grassMat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = { value: 0 };
     shader.vertexShader = `
       uniform float uTime;
-      \${shader.vertexShader}
+      ${shader.vertexShader}
     `;
     shader.vertexShader = shader.vertexShader.replace(
       '#include <begin_vertex>',
       `
       #include <begin_vertex>
-      float h = max(0.0, transformed.y);
-      vec4 worldPos = modelMatrix * vec4(position, 1.0);
-      float sway = sin(uTime * 2.6 + worldPos.x * 0.1 + worldPos.z * 0.12) * 0.35 * h;
-      float swayZ = cos(uTime * 2.0 + worldPos.x * 0.12 + worldPos.z * 0.09) * 0.25 * h;
-      transformed.x += sway;
-      transformed.z += swayZ;
+      float hFactor = max(0.0, transformed.y);
+      vec3 instPos = vec3(0.0);
+      #ifdef USE_INSTANCING
+        instPos = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+      #endif
+      float wave = sin(uTime * 2.4 + instPos.x * 0.055 + instPos.z * 0.048);
+      float gust = cos(uTime * 1.45 + instPos.x * 0.025 - instPos.z * 0.032);
+      transformed.x += (wave * 0.28 + gust * 0.14) * hFactor;
+      transformed.z += (gust * 0.22) * hFactor;
       `
     );
     grassMat.userData.shader = shader;
   };
 
-  const TOTAL_TUFTS = 1400;
+  const TOTAL_TUFTS = 5200;
   const instancedMesh = new THREE.InstancedMesh(geom, grassMat, TOTAL_TUFTS);
   instancedMesh.receiveShadow = true;
 
-  const dummy = new THREE.Object3D();
-  let count = 0;
+  // 섬 전역의 자연스럽고 아기자기한 들꽃(Wildflower) 인스턴스 (플라스틱 구슬 느낌 제거, 은은한 보태니컬 디테일)
+  const flowerGeo = new THREE.OctahedronGeometry(0.32, 0);
+  const flowerMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.58,
+    metalness: 0.02
+  });
+  const TOTAL_FLOWERS = 650;
+  const flowerMesh = new THREE.InstancedMesh(flowerGeo, flowerMat, TOTAL_FLOWERS);
+  flowerMesh.receiveShadow = true;
 
-  for (let i = 0; i < TOTAL_TUFTS * 2 && count < TOTAL_TUFTS; i++) {
+  const flowerPalette = [
+    new THREE.Color(0xfffdf2), // 크림 데이지
+    new THREE.Color(0xffcf40), // 햇살 들국화
+    new THREE.Color(0xff7096), // 코랄 히비스커스
+    new THREE.Color(0xff9f50)  // 메리골드
+  ];
+
+  const grassTints = [
+    new THREE.Color(0x6ec942),
+    new THREE.Color(0x52b034),
+    new THREE.Color(0x3f962b),
+    new THREE.Color(0x7dd44a),
+    new THREE.Color(0x35872c)
+  ];
+
+  const dummy = new THREE.Object3D();
+  let gCount = 0;
+  let fCount = 0;
+
+  for (let i = 0; i < TOTAL_TUFTS * 3 && gCount < TOTAL_TUFTS; i++) {
     const angle = Math.random() * Math.PI * 2;
-    const r = 25 + Math.random() * 355;
+    const r = Math.sqrt(Math.random()) * 348; // 균일한 면적 분포
     const tx = Math.cos(angle) * r;
     const tz = Math.sin(angle) * r;
 
-    // 경기장 충돌 회피
+    if (r < 36) continue; // 중앙 광장 영역 제외
+
     let collides = false;
     for (const sc of stadiumCenters) {
       if (Math.hypot(tx - sc.x, tz - sc.z) < sc.radius) {
@@ -739,26 +973,47 @@ export function createSwayingGrassSystem(stadiumCenters = [], isRoadCollision = 
       }
     }
     if (collides) continue;
-
-    // 도로 충돌 회피 (주황색 도로 위에는 잔디가 돋지 않도록)
     if (isRoadCollision && isRoadCollision(tx, tz)) continue;
 
-    dummy.position.set(tx, 0.0, tz);
-    const scale = 0.85 + Math.random() * 0.7;
-    dummy.scale.set(scale, scale * (0.9 + Math.random() * 0.35), scale);
-    dummy.rotation.y = Math.random() * Math.PI * 2;
-    dummy.rotation.x = (Math.random() - 0.5) * 0.12;
-    dummy.rotation.z = (Math.random() - 0.5) * 0.12;
+    const ty = getTerrainHeight ? getTerrainHeight(tx, tz) : 0.0;
+    if (ty < -0.1) continue; // 모래사장 아래에는 잔디 미생성
+
+    dummy.position.set(tx, ty - 0.05, tz);
+    const scale = 0.85 + Math.random() * 0.95;
+    dummy.scale.set(scale, scale * (0.85 + Math.random() * 0.45), scale);
+    dummy.rotation.set((Math.random() - 0.5) * 0.1, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.1);
     dummy.updateMatrix();
 
-    instancedMesh.setMatrixAt(count, dummy.matrix);
-    count++;
+    instancedMesh.setMatrixAt(gCount, dummy.matrix);
+    instancedMesh.setColorAt(gCount, grassTints[gCount % grassTints.length]);
+    gCount++;
+
+    // 약 20% 확률로 잔디 곁에 화사한 들꽃 군락 생성
+    if (fCount < TOTAL_FLOWERS && i % 4 === 0) {
+      dummy.position.set(tx + (Math.random() - 0.5) * 1.4, ty + 0.55, tz + (Math.random() - 0.5) * 1.4);
+      const fs = 0.65 + Math.random() * 0.75;
+      dummy.scale.set(fs * 1.25, fs * 0.7, fs * 1.25);
+      dummy.rotation.set(0, Math.random() * Math.PI * 2, 0);
+      dummy.updateMatrix();
+      flowerMesh.setMatrixAt(fCount, dummy.matrix);
+      flowerMesh.setColorAt(fCount, flowerPalette[fCount % flowerPalette.length]);
+      fCount++;
+    }
   }
 
+  instancedMesh.count = gCount;
   instancedMesh.instanceMatrix.needsUpdate = true;
+  if (instancedMesh.instanceColor) instancedMesh.instanceColor.needsUpdate = true;
+
+  flowerMesh.count = fCount;
+  flowerMesh.instanceMatrix.needsUpdate = true;
+  if (flowerMesh.instanceColor) flowerMesh.instanceColor.needsUpdate = true;
+
+  group.add(instancedMesh);
+  group.add(flowerMesh);
 
   return {
-    mesh: instancedMesh,
+    mesh: group,
     update(elapsed) {
       if (grassMat.userData.shader) {
         grassMat.userData.shader.uniforms.uTime.value = elapsed;
@@ -768,45 +1023,165 @@ export function createSwayingGrassSystem(stadiumCenters = [], isRoadCollision = 
 }
 
 /* =========================================================================
-   5. 경기장 간 연결 주황색 도로 & 가로등 & 가로수 시스템
-   (Orange Connecting Pathways, Street Lamps, and Roadside Palm Trees)
+   5. 지중해 축제 리조트 프로메나드 도로, 중앙 분수 페스티벌 광장,
+      만국기 가랜드 아치, 페어리 스트링 라이트 & 축제 부스 시스템
 ========================================================================= */
 
-// 주황색 스포츠 리조트 트랙 캔버스 텍스처 생성기
+// 고해상도 지중해 축제 테라코타 & 스톤 페이버 도로 텍스처 (sRGB 적용)
 export function createResortRoadTexture() {
   const canvas = document.createElement('canvas');
-  canvas.width = 128;
+  canvas.width = 256;
   canvas.height = 512;
   const ctx = canvas.getContext('2d');
 
-  // 1. 선명하고 산뜻한 스포츠 리조트 오렌지 트랙 베이스
-  ctx.fillStyle = '#ea580c'; // 짙은 테라코타 오렌지
-  ctx.fillRect(0, 0, 128, 512);
+  // 1. 따뜻한 지중해 리조트 사암(Travertine Stone) 보도 외곽
+  ctx.fillStyle = '#e8d8be';
+  ctx.fillRect(0, 0, 256, 512);
 
-  // 안쪽 주황색 러닝 트랙 본체
-  ctx.fillStyle = '#f97316';
-  ctx.fillRect(8, 0, 112, 512);
+  // 2. 깊고 선명한 지중해 테라코타-브릭 축제 프로메나드 트랙
+  const grad = ctx.createLinearGradient(20, 0, 236, 0);
+  grad.addColorStop(0.0, '#b8421b');
+  grad.addColorStop(0.15, '#d45524');
+  grad.addColorStop(0.5, '#e0632c');
+  grad.addColorStop(0.85, '#d45524');
+  grad.addColorStop(1.0, '#b8421b');
+  ctx.fillStyle = grad;
+  ctx.fillRect(22, 0, 212, 512);
 
-  // 은은한 트랙 하이라이트 틴트
-  ctx.fillStyle = '#fb923c';
-  ctx.fillRect(16, 0, 96, 512);
+  // 3. 사실적인 석재 보도블록(Cobblestone Paver) 타일링 패턴
+  const rows = 16;
+  const rowH = 512 / rows;
+  for (let r = 0; r < rows; r++) {
+    const y = r * rowH;
+    const cols = 6;
+    const colW = 212 / cols;
+    const offset = (r % 2) * (colW * 0.5);
+    for (let c = -1; c <= cols; c++) {
+      const x = 22 + c * colW + offset;
+      const shade = ((r * 7 + c * 13) % 5 - 2) * 5;
+      ctx.fillStyle = shade > 0 ? `rgba(255,235,205,${shade * 0.015})` : `rgba(80,25,5,${-shade * 0.016})`;
+      ctx.fillRect(Math.max(22, x), y + 1, colW - 2, rowH - 2);
+    }
+    // 가로 줄눈
+    ctx.fillStyle = 'rgba(110, 38, 12, 0.22)';
+    ctx.fillRect(22, y, 212, 1.5);
+  }
 
-  // 2. 양쪽 사이드 화이트 라인 (달리기 트랙 / 산책로 경계선)
+  // 양쪽 스톤 경계 블록 줄눈
+  ctx.fillStyle = 'rgba(130, 115, 95, 0.28)';
+  for (let y = 0; y < 512; y += 32) {
+    ctx.fillRect(0, y, 22, 1.5);
+    ctx.fillRect(234, y, 22, 1.5);
+  }
+
+  // 4. 양쪽 선명한 화이트 & 골드 축제 라인
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(12, 0, 5, 512);
-  ctx.fillRect(111, 0, 5, 512);
+  ctx.fillRect(26, 0, 6, 512);
+  ctx.fillRect(224, 0, 6, 512);
+  ctx.fillStyle = '#ffd166';
+  ctx.fillRect(35, 0, 3, 512);
+  ctx.fillRect(218, 0, 3, 512);
 
-  // 3. 중앙 화이트 점선 (Dashed Center Line)
-  ctx.fillStyle = '#ffffff';
-  const dashLen = 34;
-  const gapLen = 30;
-  for (let y = 0; y < 512; y += dashLen + gapLen) {
-    ctx.fillRect(61, y, 6, dashLen);
+  // 5. 중앙 점선 (산뜻한 아이보리 화이트)
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+  for (let y = 10; y < 512; y += 64) {
+    ctx.fillRect(124, y, 8, 34);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// 중앙 축제 선버스트 모자이크 광장 텍스처
+function createFestivalPlazaTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 1024;
+  const ctx = canvas.getContext('2d');
+  const cx = 512, cy = 512;
+
+  // 따뜻한 리조트 사암(Sandstone) 베이스 (과노출 방지를 위해 깊이 있는 톤)
+  ctx.fillStyle = '#e3cea9';
+  ctx.fillRect(0, 0, 1024, 1024);
+
+  // 방사형 썬버스트 축제 타일 24분할
+  const rays = 24;
+  for (let i = 0; i < rays; i++) {
+    const a0 = (i / rays) * Math.PI * 2;
+    const a1 = ((i + 1) / rays) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, 480, a0, a1);
+    ctx.closePath();
+    ctx.fillStyle = i % 2 === 0 ? '#e6c99a' : '#d6682e';
+    ctx.fill();
+  }
+
+  // 동심원 모자이크 링
+  const rings = [
+    { r: 472, w: 18, col: '#f8f2e6' },
+    { r: 444, w: 30, col: '#c94c20' },
+    { r: 356, w: 14, col: '#f8f2e6' },
+    { r: 330, w: 20, col: '#0077b6' },
+    { r: 230, w: 14, col: '#f4a226' }
+  ];
+  rings.forEach((rg) => {
+    ctx.strokeStyle = rg.col;
+    ctx.lineWidth = rg.w;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rg.r, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+
+  // 중앙 대리석 원형 바닥
+  const g = ctx.createRadialGradient(cx, cy, 20, cx, cy, 224);
+  g.addColorStop(0, '#f7efe0');
+  g.addColorStop(0.7, '#ead9bc');
+  g.addColorStop(1, '#d9be94');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 224, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 석재 타일 줄눈 라인
+  ctx.strokeStyle = 'rgba(120, 80, 45, 0.22)';
+  ctx.lineWidth = 2;
+  for (let r = 120; r <= 480; r += 45) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// 줄무늬 축제 부스/천막 텍스처
+function createStripedAwningTexture(colorA, colorB = '#ffffff') {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  const stripes = 8;
+  const sw = 256 / stripes;
+  for (let i = 0; i < stripes; i++) {
+    ctx.fillStyle = i % 2 === 0 ? colorA : colorB;
+    ctx.fillRect(i * sw, 0, sw + 1, 128);
+  }
+  // 하단 스캘럽(물결) 트림 포인트
+  ctx.fillStyle = '#ffd166';
+  ctx.fillRect(0, 118, 256, 10);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -817,124 +1192,350 @@ export function createResortPathwaysSystem() {
   const roadTex = createResortRoadTexture();
   const roadMat = new THREE.MeshStandardMaterial({
     map: roadTex,
-    roughness: 0.65,
-    metalness: 0.05,
+    roughness: 0.62,
+    metalness: 0.04,
     side: THREE.DoubleSide
   });
 
+  const plazaTex = createFestivalPlazaTexture();
   const plazaMat = new THREE.MeshStandardMaterial({
-    color: 0xf97316,
-    roughness: 0.65,
-    metalness: 0.05,
-    side: THREE.DoubleSide
+    map: plazaTex,
+    roughness: 0.55,
+    metalness: 0.06
   });
 
   const curbMat = new THREE.MeshStandardMaterial({
-    color: 0xf8fafc,
-    roughness: 0.4,
-    metalness: 0.08,
-    side: THREE.DoubleSide
+    color: 0xf8f4ea,
+    roughness: 0.45,
+    metalness: 0.06
+  });
+
+  const marbleMat = new THREE.MeshStandardMaterial({
+    color: 0xfcfaf5,
+    roughness: 0.28,
+    metalness: 0.08
+  });
+
+  const goldAccentMat = new THREE.MeshStandardMaterial({
+    color: 0xffc300,
+    roughness: 0.24,
+    metalness: 0.78
   });
 
   const lampMetalMat = new THREE.MeshStandardMaterial({
-    color: 0x1e293b,
-    roughness: 0.35,
+    color: 0x1b2a3d,
+    roughness: 0.3,
     metalness: 0.85
   });
 
   const lampBulbMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
+    color: 0xfff8e1,
     emissive: 0xfffae6,
-    emissiveIntensity: 0.05,
-    roughness: 0.15,
-    metalness: 0.1
+    emissiveIntensity: 0.08,
+    roughness: 0.12,
+    metalness: 0.05
+  });
+
+  // 페어리 스트링 라이트 발광 머티리얼 (밤/노을에 따뜻하게 반짝임)
+  const fairyBulbMat = new THREE.MeshStandardMaterial({
+    color: 0xfff5d6,
+    emissive: 0xffc857,
+    emissiveIntensity: 0.15,
+    roughness: 0.15
   });
 
   const glowTex = createGlowSpriteTexture();
-
   const streetLamps = [];
+  const fairyGlowSprites = [];
+  const festivalBoothLanterns = [];
   const roadsideTreePositions = [];
-  const sampledPathPoints = []; // 충돌 검사용 2D 샘플 포인트
+  const sampledPathPoints = [];
 
-  // 1. 중앙 원형 로터리 광장 (Central Roundabout Plaza, radius 14 ~ 25)
-  const plazaRoadGeo = new THREE.RingGeometry(14, 25, 48);
-  const plazaRoad = new THREE.Mesh(plazaRoadGeo, plazaMat);
-  plazaRoad.rotation.x = -Math.PI / 2;
-  plazaRoad.position.y = 0.32;
-  plazaRoad.receiveShadow = true;
-  pathwaysGroup.add(plazaRoad);
+  /* -------------------------------------------------------------
+     1. 중앙 선버스트 축제 광장 & 3단 분수대 랜드마크 (Central Festival Plaza)
+  ------------------------------------------------------------- */
+  const plazaCylGeo = new THREE.CylinderGeometry(30.5, 31.4, 0.6, 64);
+  const plazaMesh = new THREE.Mesh(plazaCylGeo, plazaMat);
+  plazaMesh.position.y = 0.22;
+  plazaMesh.receiveShadow = true;
+  pathwaysGroup.add(plazaMesh);
 
-  // 로터리 외곽/내측 화이트 연석
-  const outerCurbGeo = new THREE.RingGeometry(24.8, 25.8, 48);
-  const outerCurb = new THREE.Mesh(outerCurbGeo, curbMat);
-  outerCurb.rotation.x = -Math.PI / 2;
-  outerCurb.position.y = 0.42;
-  pathwaysGroup.add(outerCurb);
+  // 광장 외곽 3D 석재 연석 링
+  const outerCurbTorus = new THREE.Mesh(new THREE.TorusGeometry(30.7, 0.52, 10, 64), curbMat);
+  outerCurbTorus.rotation.x = Math.PI / 2;
+  outerCurbTorus.position.y = 0.52;
+  outerCurbTorus.castShadow = true;
+  outerCurbTorus.receiveShadow = true;
+  pathwaysGroup.add(outerCurbTorus);
 
-  const innerCurbGeo = new THREE.RingGeometry(13.2, 14.2, 48);
-  const innerCurb = new THREE.Mesh(innerCurbGeo, curbMat);
-  innerCurb.rotation.x = -Math.PI / 2;
-  innerCurb.position.y = 0.42;
-  pathwaysGroup.add(innerCurb);
+  // 중앙 3단 축제 분수대 (Fountain Monument)
+  const fountainGroup = new THREE.Group();
+  fountainGroup.position.set(0, 0.5, 0);
 
-  // 로터리 중앙 잔디 정원 (Center Garden Island)
-  const centerGardenGeo = new THREE.CircleGeometry(13.2, 32);
-  const centerGardenMat = new THREE.MeshStandardMaterial({
-    color: 0x3ea82a,
-    roughness: 0.75,
+  // 하단 분수 수조 테두리
+  const basinWall = new THREE.Mesh(new THREE.CylinderGeometry(11.6, 12.4, 1.8, 36), marbleMat);
+  basinWall.position.y = 0.9;
+  basinWall.castShadow = true;
+  basinWall.receiveShadow = true;
+  fountainGroup.add(basinWall);
+
+  const basinRim = new THREE.Mesh(new THREE.TorusGeometry(11.8, 0.55, 10, 36), goldAccentMat);
+  basinRim.rotation.x = Math.PI / 2;
+  basinRim.position.y = 1.85;
+  fountainGroup.add(basinRim);
+
+  // 분수대 반짝이는 에메랄드 물 표면
+  const fountainWaterMat = new THREE.MeshPhysicalMaterial({
+    color: 0x00d9ff,
+    roughness: 0.08,
+    metalness: 0.05,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.05,
+    emissive: 0x0096c7,
+    emissiveIntensity: 0.06
+  });
+  const basinWater = new THREE.Mesh(new THREE.CircleGeometry(11.1, 36), fountainWaterMat);
+  basinWater.rotation.x = -Math.PI / 2;
+  basinWater.position.y = 1.65;
+  fountainGroup.add(basinWater);
+
+  // 2단·3단 중앙 석재 기둥 & 골드 스피어
+  const tier1Ped = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.6, 4.2, 20), marbleMat);
+  tier1Ped.position.y = 3.2;
+  tier1Ped.castShadow = true;
+  fountainGroup.add(tier1Ped);
+
+  const tier1Bowl = new THREE.Mesh(new THREE.CylinderGeometry(6.4, 3.2, 1.3, 28), marbleMat);
+  tier1Bowl.position.y = 5.4;
+  tier1Bowl.castShadow = true;
+  fountainGroup.add(tier1Bowl);
+
+  const tier1Water = new THREE.Mesh(new THREE.CircleGeometry(5.8, 28), fountainWaterMat);
+  tier1Water.rotation.x = -Math.PI / 2;
+  tier1Water.position.y = 6.08;
+  fountainGroup.add(tier1Water);
+
+  const tier2Ped = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.0, 3.8, 16), marbleMat);
+  tier2Ped.position.y = 7.6;
+  tier2Ped.castShadow = true;
+  fountainGroup.add(tier2Ped);
+
+  const tier2Bowl = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 1.7, 1.0, 24), marbleMat);
+  tier2Bowl.position.y = 9.5;
+  tier2Bowl.castShadow = true;
+  fountainGroup.add(tier2Bowl);
+
+  // 최상단 축제 골든 트로피 스피어
+  const crownOrb = new THREE.Mesh(new THREE.SphereGeometry(1.35, 18, 14), goldAccentMat);
+  crownOrb.position.y = 11.4;
+  crownOrb.castShadow = true;
+  fountainGroup.add(crownOrb);
+
+  // 분수대 중앙 수중 조명 & 글로우 (노을/밤에 영롱한 시안/골드 빛)
+  const fountainLight = new THREE.PointLight(0x38e8ff, 0.0, 65, 1.3);
+  fountainLight.position.set(0, 8.5, 0);
+  fountainGroup.add(fountainLight);
+
+  const fountainGlowMat = new THREE.SpriteMaterial({
+    map: glowTex,
+    color: 0x67e8f9,
+    transparent: true,
+    opacity: 0.0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+  const fountainGlow = new THREE.Sprite(fountainGlowMat);
+  fountainGlow.position.set(0, 7.5, 0);
+  fountainGlow.scale.set(28, 28, 1);
+  fountainGroup.add(fountainGlow);
+
+  // 분수 물줄기 애니메이션 파티클
+  const FOUNTAIN_DROPS = 110;
+  const fPos = new Float32Array(FOUNTAIN_DROPS * 3);
+  const fSeeds = [];
+  for (let i = 0; i < FOUNTAIN_DROPS; i++) {
+    fSeeds.push({
+      ring: i < 45 ? 0 : 1,
+      angle: Math.random() * Math.PI * 2,
+      phase: Math.random()
+    });
+  }
+  const fGeo = new THREE.BufferGeometry();
+  fGeo.setAttribute('position', new THREE.BufferAttribute(fPos, 3));
+  const fMat = new THREE.PointsMaterial({
+    color: 0xe6fbff,
+    size: 1.65,
+    map: glowTex,
+    transparent: true,
+    opacity: 0.9,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+  const fountainParticles = new THREE.Points(fGeo, fMat);
+  fountainGroup.add(fountainParticles);
+  pathwaysGroup.add(fountainGroup);
+
+  // 광장 주변 화려한 꽃화단(Planter) 6개 + 축제 스트라이프 부스 4채 (도로 출입구 피해서 배치)
+  const boothSpecs = [
+    { angle: Math.PI * 0.65,  color: '#ff3b5c' }, // 남서쪽 코랄 레드 부스
+    { angle: -Math.PI * 0.65, color: '#00b4d8' }, // 북서쪽 터콰이즈 부스
+    { angle: Math.PI * 0.0,   color: '#ff9f1c' }, // 동쪽 선셋 오렌지 부스
+    { angle: Math.PI * 0.92,  color: '#9b5de5' }  // 서북/서남쪽 제외 -> 남쪽 보라 부스
+  ];
+  // 도로 출입구(서 PI, 북동 -0.9, 남동 +0.9)를 피한 6곳의 풍성한 축제 마켓 부스 링
+  const safeBoothConfigs = [
+    { angle: 0.0,   color: '#e6244c', dist: 39.5 },
+    { angle: 1.62,  color: '#0096c7', dist: 39.5 },
+    { angle: 2.38,  color: '#f77f00', dist: 39.5 },
+    { angle: -1.62, color: '#00b894', dist: 39.5 },
+    { angle: -2.38, color: '#9b5de5', dist: 39.5 },
+    { angle: 0.36,  color: '#ffb703', dist: 45.0 }
+  ];
+
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x7c4a26, roughness: 0.78 });
+  const counterMat = new THREE.MeshStandardMaterial({ color: 0xfff8ec, roughness: 0.5 });
+
+  function createFestivalBooth(stripeHex) {
+    const booth = new THREE.Group();
+    const roofTex = createStripedAwningTexture(stripeHex, '#ffffff');
+    const roofMat = new THREE.MeshStandardMaterial({ map: roofTex, roughness: 0.48, side: THREE.DoubleSide });
+
+    // 카운터 베이스
+    const base = new THREE.Mesh(new THREE.BoxGeometry(8.6, 2.8, 5.2), counterMat);
+    base.position.y = 1.4;
+    base.castShadow = true;
+    base.receiveShadow = true;
+    booth.add(base);
+
+    // 컬러 포인트 앞면 띠
+    const trimMat = new THREE.MeshStandardMaterial({ color: stripeHex, roughness: 0.4 });
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.7, 5.4), trimMat);
+    trim.position.y = 2.65;
+    booth.add(trim);
+
+    // 4개 원목 기둥
+    const postGeo = new THREE.CylinderGeometry(0.18, 0.2, 6.2, 8);
+    [[-3.9, -2.2], [3.9, -2.2], [-3.9, 2.2], [3.9, 2.2]].forEach(([px, pz]) => {
+      const post = new THREE.Mesh(postGeo, woodMat);
+      post.position.set(px, 3.1, pz);
+      post.castShadow = true;
+      booth.add(post);
+    });
+
+    // 피라미드형 줄무늬 페스티벌 천막 지붕 + 골드 피니얼
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(6.6, 3.6, 4), roofMat);
+    roof.position.y = 7.7;
+    roof.rotation.y = Math.PI / 4;
+    roof.scale.set(1.15, 1.0, 0.82);
+    roof.castShadow = true;
+    roof.receiveShadow = true;
+    booth.add(roof);
+
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), goldAccentMat);
+    finial.position.y = 9.6;
+    booth.add(finial);
+
+    // 부스 내부 따뜻한 등불 (노을/밤에 발광)
+    const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), fairyBulbMat);
+    lantern.position.set(0, 5.4, 0);
+    booth.add(lantern);
+
+    const lGlowMat = new THREE.SpriteMaterial({
+      map: glowTex,
+      color: 0xffcf70,
+      transparent: true,
+      opacity: 0.0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const lGlow = new THREE.Sprite(lGlowMat);
+    lGlow.position.set(0, 5.2, 0);
+    lGlow.scale.set(11, 11, 1);
+    booth.add(lGlow);
+    festivalBoothLanterns.push({ glowMat: lGlowMat, sprite: lGlow });
+
+    return booth;
+  }
+
+  safeBoothConfigs.forEach((cfg) => {
+    if (cfg.skip) return;
+    const b = createFestivalBooth(cfg.color);
+    const bx = Math.cos(cfg.angle) * cfg.dist;
+    const bz = Math.sin(cfg.angle) * cfg.dist;
+    b.position.set(bx, 0, bz);
+    b.lookAt(0, 0, 0);
+    pathwaysGroup.add(b);
+  });
+
+  // 광장 주변 장식용 야자수 포인트 (도로 출입구와 겹치지 않게 6그루)
+  const plazaTreeAngles = [0.42, -0.42, 1.52, -1.52, 2.52, -2.52];
+  plazaTreeAngles.forEach((ang) => {
+    roadsideTreePositions.push(new THREE.Vector3(Math.cos(ang) * 35.5, 0, Math.sin(ang) * 35.5));
+  });
+
+  /* -------------------------------------------------------------
+     2. 고급 페스티벌 리조트 가로등 (깃발 배너 + 꽃바구니 + 글로우 랜턴)
+  ------------------------------------------------------------- */
+  const poleGeo = new THREE.CylinderGeometry(0.16, 0.28, 7.6, 10);
+  const baseGeo = new THREE.CylinderGeometry(0.48, 0.68, 0.65, 12);
+  const armGeo = new THREE.BoxGeometry(0.16, 0.16, 1.6);
+  const hoodGeo = new THREE.ConeGeometry(0.85, 0.45, 12);
+  const bulbGeo = new THREE.SphereGeometry(0.42, 12, 12);
+  const bannerGeo = new THREE.PlaneGeometry(1.15, 2.7);
+  const bannerColors = [0xff3b5c, 0x00b4d8, 0xffbe0b, 0x06d6a0, 0xff6b35, 0x9b5de5];
+  const bannerMats = bannerColors.map((c) => new THREE.MeshStandardMaterial({
+    color: c,
+    roughness: 0.45,
     side: THREE.DoubleSide
-  });
-  const centerGarden = new THREE.Mesh(centerGardenGeo, centerGardenMat);
-  centerGarden.rotation.x = -Math.PI / 2;
-  centerGarden.position.y = 0.33;
-  pathwaysGroup.add(centerGarden);
+  }));
 
-  // 중앙 정원 가로수 야자수 4그루 (센터포인트 랜드마크)
-  const gardenAngles = [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5];
-  gardenAngles.forEach((ang) => {
-    roadsideTreePositions.push(new THREE.Vector3(Math.cos(ang) * 6.5, 0, Math.sin(ang) * 6.5));
-  });
-
-  // 2. 가로등 생성 헬퍼 함수
-  const poleGeo = new THREE.CylinderGeometry(0.14, 0.22, 6.4, 10);
-  const baseGeo = new THREE.CylinderGeometry(0.42, 0.58, 0.45, 10);
-  const armGeo = new THREE.BoxGeometry(0.14, 0.14, 1.4);
-  const hoodGeo = new THREE.ConeGeometry(0.75, 0.4, 10);
-  const bulbGeo = new THREE.SphereGeometry(0.38, 12, 12);
-
-  function addStreetLamp(x, z, rotY = 0, hasLight = false) {
+  function addStreetLamp(x, z, rotY = 0, hasLight = false, bannerIdx = 0) {
     const lamp = new THREE.Group();
     lamp.position.set(x, 0, z);
     lamp.rotation.y = rotY;
 
-    // 기둥 베이스
     const base = new THREE.Mesh(baseGeo, lampMetalMat);
-    base.position.y = 0.22;
+    base.position.y = 0.32;
     base.castShadow = true;
     lamp.add(base);
 
-    // 수직 기둥
+    const goldRing = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.07, 8, 14), goldAccentMat);
+    goldRing.rotation.x = Math.PI / 2;
+    goldRing.position.y = 0.7;
+    lamp.add(goldRing);
+
     const pole = new THREE.Mesh(poleGeo, lampMetalMat);
-    pole.position.y = 3.4;
+    pole.position.y = 4.1;
     pole.castShadow = true;
     lamp.add(pole);
 
-    // 상단 암 (도로 쪽으로 뻗은 가로대)
+    // 세로 축제 깃발 배너 (가로등 기둥 옆에 부착)
+    const bMat = bannerMats[bannerIdx % bannerMats.length];
+    const banner = new THREE.Mesh(bannerGeo, bMat);
+    banner.position.set(0, 5.1, -0.78);
+    banner.rotation.y = Math.PI / 2;
+    banner.castShadow = true;
+    lamp.add(banner);
+
+    const barGeo = new THREE.CylinderGeometry(0.05, 0.05, 1.3, 6);
+    const barTop = new THREE.Mesh(barGeo, goldAccentMat);
+    barTop.rotation.x = Math.PI / 2;
+    barTop.position.set(0, 6.48, -0.72);
+    lamp.add(barTop);
+
+    // 상단 램프 암 & 갓 & 발광 전구
     const arm = new THREE.Mesh(armGeo, lampMetalMat);
-    arm.position.set(0, 6.4, 0.65);
+    arm.position.set(0, 7.6, 0.75);
     lamp.add(arm);
 
-    // 램프 갓
     const hood = new THREE.Mesh(hoodGeo, lampMetalMat);
-    hood.position.set(0, 6.2, 1.3);
+    hood.position.set(0, 7.38, 1.48);
     lamp.add(hood);
 
-    // 발광 램프 전구
     const bulb = new THREE.Mesh(bulbGeo, lampBulbMat);
-    bulb.position.set(0, 5.85, 1.3);
+    bulb.position.set(0, 7.0, 1.48);
     lamp.add(bulb);
 
-    // 렌즈 글로우 스프라이트
     const glowMat = new THREE.SpriteMaterial({
       map: glowTex,
       color: 0xffe680,
@@ -944,14 +1545,14 @@ export function createResortPathwaysSystem() {
       depthWrite: false
     });
     const glowSprite = new THREE.Sprite(glowMat);
-    glowSprite.position.set(0, 5.85, 1.3);
-    glowSprite.scale.set(11.0, 11.0, 1.0);
+    glowSprite.position.set(0, 7.0, 1.48);
+    glowSprite.scale.set(12.0, 12.0, 1.0);
     lamp.add(glowSprite);
 
     let light = null;
     if (hasLight) {
-      light = new THREE.PointLight(0xffe082, 0.0, 48, 1.2);
-      light.position.set(0, 5.8, 1.3);
+      light = new THREE.PointLight(0xffd27a, 0.0, 52, 1.3);
+      light.position.set(0, 6.9, 1.48);
       lamp.add(light);
     }
 
@@ -960,25 +1561,145 @@ export function createResortPathwaysSystem() {
     streetLamps.push({
       group: lamp,
       sprite: glowSprite,
-      glowMat: glowMat,
-      light: light
+      glowMat,
+      light,
+      topPos: new THREE.Vector3(x, 7.55, z)
     });
   }
 
-  // 로터리 4방향 가로등
-  for (let i = 0; i < 4; i++) {
-    const ang = (i / 4) * Math.PI * 2 + Math.PI * 0.25;
-    const lx = Math.cos(ang) * 26.5;
-    const lz = Math.sin(ang) * 26.5;
-    addStreetLamp(lx, lz, ang + Math.PI, true); // PointLight 장착
+  // 광장 둘레 6방향 장식 가로등 + 중앙 분수 상공으로 방사형 축제 만국기 가랜드 연결!
+  const plazaLampTops = [];
+  for (let i = 0; i < 6; i++) {
+    const ang = (i / 6) * Math.PI * 2 + 0.35;
+    const lx = Math.cos(ang) * 31.4;
+    const lz = Math.sin(ang) * 31.4;
+    addStreetLamp(lx, lz, ang + Math.PI, i % 2 === 0, i);
+    plazaLampTops.push(new THREE.Vector3(lx, 7.6, lz));
   }
 
-  // 3. 부드러운 곡선 도로 생성 헬퍼 함수
-  function buildRibbonMesh(rawPoints, width = 13.0) {
-    const points3D = rawPoints.map(p => new THREE.Vector3(p.x, 0, p.z));
+  /* -------------------------------------------------------------
+     3. 도로 위 & 광장 방사형 만국기 가랜드 & 페어리 스트링 라이트 생성기
+  ------------------------------------------------------------- */
+  const pennantColors = [0xe6194b, 0xffbe0b, 0x00a8e8, 0x06d6a0, 0xf75c03, 0x9b5de5, 0xfff8eb];
+  const pennantGeo = new THREE.BufferGeometry();
+  pennantGeo.setAttribute('position', new THREE.Float32BufferAttribute([
+    -0.88, 0, 0,
+     0.88, 0, 0,
+     0.0, -2.2, 0
+  ], 3));
+  pennantGeo.computeVertexNormals();
+  const pennantMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.42,
+    metalness: 0.04,
+    side: THREE.DoubleSide
+  });
+
+  const allPennantTransforms = [];
+  const allFairyTransforms = [];
+  const cableMat = new THREE.LineBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.8 });
+
+  function addRoadGarlandSpan(pA, pB, sag = 2.0, count = 11) {
+    const curvePts = [];
+    const steps = 16;
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      const p = new THREE.Vector3().lerpVectors(pA, pB, t);
+      p.y -= Math.sin(t * Math.PI) * sag;
+      curvePts.push(p);
+    }
+    const lineGeo = new THREE.BufferGeometry().setFromPoints(curvePts);
+    pathwaysGroup.add(new THREE.Line(lineGeo, cableMat));
+
+    const spanDir = new THREE.Vector3().subVectors(pB, pA);
+    const yaw = Math.atan2(spanDir.x, spanDir.z) + Math.PI / 2;
+
+    for (let i = 1; i <= count; i++) {
+      const t = i / (count + 1);
+      const p = new THREE.Vector3().lerpVectors(pA, pB, t);
+      p.y -= Math.sin(t * Math.PI) * sag;
+      allPennantTransforms.push({ pos: p, yaw, colorIdx: (i + allPennantTransforms.length) % pennantColors.length });
+      if (i % 2 === 1) {
+        allFairyTransforms.push(p.clone().add(new THREE.Vector3(0, -0.25, 0)));
+      }
+    }
+  }
+
+  // 중앙 광장 둘레 6개 가로등 <-> 분수 상단 & 인접 가로등 간 방사형/원형 축제 만국기!
+  const fountainPeak = new THREE.Vector3(0, 12.2, 0);
+  for (let i = 0; i < plazaLampTops.length; i++) {
+    const pA = plazaLampTops[i];
+    const pB = plazaLampTops[(i + 1) % plazaLampTops.length];
+    addRoadGarlandSpan(pA, pB, 2.2, 12);
+    addRoadGarlandSpan(pA, fountainPeak, 1.8, 10);
+  }
+
+  // 3대 경기장 입구 환영 축제 아치 (Grand Festival Archways)
+  function addFestivalWelcomeArch(x, z, rotY, accentHex) {
+    const arch = new THREE.Group();
+    arch.position.set(x, 0, z);
+    arch.rotation.y = rotY;
+
+    const pillarGeo = new THREE.CylinderGeometry(0.65, 0.85, 11.5, 12);
+    const leftP = new THREE.Mesh(pillarGeo, marbleMat);
+    leftP.position.set(-8.6, 5.75, 0);
+    leftP.castShadow = true;
+    arch.add(leftP);
+
+    const rightP = new THREE.Mesh(pillarGeo, marbleMat);
+    rightP.position.set(8.6, 5.75, 0);
+    rightP.castShadow = true;
+    arch.add(rightP);
+
+    // 반원형 상부 리조트 아치 빔
+    const arcGeo = new THREE.TorusGeometry(8.6, 0.72, 12, 32, Math.PI);
+    const arcMesh = new THREE.Mesh(arcGeo, marbleMat);
+    arcMesh.position.y = 11.2;
+    arcMesh.castShadow = true;
+    arch.add(arcMesh);
+
+    const accentMat = new THREE.MeshStandardMaterial({
+      color: accentHex,
+      emissive: accentHex,
+      emissiveIntensity: 0.25,
+      roughness: 0.25,
+      metalness: 0.3
+    });
+    const arcStrip = new THREE.Mesh(new THREE.TorusGeometry(8.6, 0.34, 10, 32, Math.PI), accentMat);
+    arcStrip.position.set(0, 11.2, 0.55);
+    arch.add(arcStrip);
+
+    const arcStripBack = arcStrip.clone();
+    arcStripBack.position.z = -0.55;
+    arch.add(arcStripBack);
+
+    // 상단 골드 스타 피니얼
+    const crownStar = new THREE.Mesh(new THREE.OctahedronGeometry(1.35, 0), goldAccentMat);
+    crownStar.position.y = 20.8;
+    crownStar.castShadow = true;
+    arch.add(crownStar);
+
+    // 아치 하단 장식 전구
+    for (let k = 1; k <= 7; k++) {
+      const ang = (k / 8) * Math.PI;
+      const gx = Math.cos(ang) * 7.8;
+      const gy = 11.2 + Math.sin(ang) * 7.8;
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), fairyBulbMat);
+      bulb.position.set(gx, gy, 0);
+      arch.add(bulb);
+    }
+
+    pathwaysGroup.add(arch);
+  }
+
+  /* -------------------------------------------------------------
+     4. 입체 연석이 포함된 부드러운 곡선 리조트 프로메나드 도로 생성기
+  ------------------------------------------------------------- */
+  function buildRibbonMesh(rawPoints, width = 14.0) {
+    const points3D = rawPoints.map((p) => new THREE.Vector3(p.x, 0, p.z));
     const curve = new THREE.CatmullRomCurve3(points3D);
     const length = curve.getLength();
-    const segments = Math.max(16, Math.floor(length / 2.5));
+    const segments = Math.max(20, Math.floor(length / 2.4));
 
     const positions = [];
     const uvs = [];
@@ -996,7 +1717,7 @@ export function createResortPathwaysSystem() {
       const tangent = curve.getTangent(t).normalize();
       const norm = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
 
-      routeSampled.push({ pt, norm });
+      routeSampled.push({ pt, norm, tangent });
       sampledPathPoints.push(pt);
 
       const halfW = width * 0.5;
@@ -1005,58 +1726,42 @@ export function createResortPathwaysSystem() {
       const rightX = pt.x - norm.x * halfW;
       const rightZ = pt.z - norm.z * halfW;
 
-      const y = 0.32; // grass(0.0)보다 확실히 위에 배치하여 잔디 파묻힘 완벽 방지
-
+      const y = 0.28;
       positions.push(leftX, y, leftZ);
       positions.push(rightX, y, rightZ);
 
-      const v = (t * length) / 22.0;
-      uvs.push(0, v);
-      uvs.push(1, v);
+      const v = (t * length) / 20.0;
+      uvs.push(0, v, 1, v);
 
-      // 연석 (Curb, 높이 y = 0.42)
-      const curbY = 0.42;
-      const curbW = 0.8;
-      const curbOutLeftX = leftX + norm.x * curbW;
-      const curbOutLeftZ = leftZ + norm.z * curbW;
-      curbPositions.push(curbOutLeftX, curbY, curbOutLeftZ);
-      curbPositions.push(leftX, curbY, leftZ);
-      curbUvs.push(0, v);
-      curbUvs.push(1, v);
+      // 3D 입체 스톤 연석 (상단면 + 바깥측면)
+      const curbY = 0.54;
+      const curbW = 1.05;
+      const outLX = leftX + norm.x * curbW;
+      const outLZ = leftZ + norm.z * curbW;
+      curbPositions.push(outLX, 0.0, outLZ,  outLX, curbY, outLZ,  leftX, curbY, leftZ);
+      curbUvs.push(0, v, 0.5, v, 1, v);
 
-      const curbOutRightX = rightX - norm.x * curbW;
-      const curbOutRightZ = rightZ - norm.z * curbW;
-      curbPositions.push(rightX, curbY, rightZ);
-      curbPositions.push(curbOutRightX, curbY, curbOutRightZ);
-      curbUvs.push(0, v);
-      curbUvs.push(1, v);
+      const outRX = rightX - norm.x * curbW;
+      const outRZ = rightZ - norm.z * curbW;
+      curbPositions.push(rightX, curbY, rightZ,  outRX, curbY, outRZ,  outRX, 0.0, outRZ);
+      curbUvs.push(0, v, 0.5, v, 1, v);
     }
 
     for (let i = 0; i < segments; i++) {
-      const a = i * 2;
-      const b = i * 2 + 1;
-      const c = (i + 1) * 2;
-      const d = (i + 1) * 2 + 1;
+      const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+      indices.push(a, c, b,  b, c, d);
 
-      // ★★★ 상단(+Y)을 향하는 올바른 카운터클락와이즈(CCW) 와인딩 오더 ★★★
-      indices.push(a, c, b);
-      indices.push(b, c, d);
+      // Left curb (2 strips)
+      const l0 = i * 6, l1 = l0 + 1, l2 = l0 + 2;
+      const ln0 = (i + 1) * 6, ln1 = ln0 + 1, ln2 = ln0 + 2;
+      curbIndices.push(l0, ln0, l1,  l1, ln0, ln1);
+      curbIndices.push(l1, ln1, l2,  l2, ln1, ln2);
 
-      // Left curb
-      const ca = i * 4;
-      const cb = i * 4 + 1;
-      const cc = (i + 1) * 4;
-      const cd = (i + 1) * 4 + 1;
-      curbIndices.push(ca, cc, cb);
-      curbIndices.push(cb, cc, cd);
-
-      // Right curb
-      const cra = i * 4 + 2;
-      const crb = i * 4 + 3;
-      const crc = (i + 1) * 4 + 2;
-      const crd = (i + 1) * 4 + 3;
-      curbIndices.push(cra, crc, crb);
-      curbIndices.push(crb, crc, crd);
+      // Right curb (2 strips)
+      const r0 = i * 6 + 3, r1 = r0 + 1, r2 = r0 + 2;
+      const rn0 = (i + 1) * 6 + 3, rn1 = rn0 + 1, rn2 = rn0 + 2;
+      curbIndices.push(r0, rn0, r1,  r1, rn0, rn1);
+      curbIndices.push(r1, rn1, r2,  r2, rn1, rn2);
     }
 
     const roadGeo = new THREE.BufferGeometry();
@@ -1076,121 +1781,144 @@ export function createResortPathwaysSystem() {
     curbGeo.computeVertexNormals();
 
     const curbMesh = new THREE.Mesh(curbGeo, curbMat);
+    curbMesh.castShadow = true;
     curbMesh.receiveShadow = true;
     pathwaysGroup.add(curbMesh);
 
     return { routeSampled, length };
   }
 
-  // 4. 6대 핵심 연결 도로 경로 정의
   const routesData = [
-    // 1) 센터 로터리 ➔ 테니스 경기장 진입로
-    [
-      { x: -23, z: 0 },
-      { x: -52, z: 0 },
-      { x: -82, z: 0 }
-    ],
-    // 2) 센터 로터리 ➔ 볼링 경기장 진입로
-    [
-      { x: 16, z: -19 },
-      { x: 45, z: -55 },
-      { x: 75, z: -95 }
-    ],
-    // 3) 센터 로터리 ➔ 검술 경기장 진입로
-    [
-      { x: 16, z: 19 },
-      { x: 45, z: 55 },
-      { x: 75, z: 95 }
-    ],
-    // 4) 볼링 ➔ 검술 동쪽 해안 직통 대로 (Eastern Boulevard)
-    [
-      { x: 130, z: -72 },
-      { x: 146, z: -35 },
-      { x: 152, z: 0 },
-      { x: 146, z: 35 },
-      { x: 130, z: 72 }
-    ],
-    // 5) 테니스 ➔ 볼링 북쪽 해안선 곡선 대로 (Northern Coastal Curve)
-    [
-      { x: -105, z: -55 },
-      { x: -75, z: -105 },
-      { x: -20, z: -145 },
-      { x: 20, z: -158 },
-      { x: 52, z: -150 }
-    ],
-    // 6) 테니스 ➔ 검술 남쪽 해안선 곡선 대로 (Southern Coastal Curve)
-    [
-      { x: -105, z: 55 },
-      { x: -75, z: 105 },
-      { x: -20, z: 145 },
-      { x: 20, z: 158 },
-      { x: 52, z: 150 }
-    ]
+    // 1) 센터 광장 ➔ 테니스 경기장 진입로
+    { pts: [{ x: -29, z: 0 }, { x: -56, z: 0 }, { x: -84, z: 0 }], archAccent: 0x00c8ff },
+    // 2) 센터 광장 ➔ 볼링 경기장 진입로
+    { pts: [{ x: 18, z: -22 }, { x: 46, z: -56 }, { x: 76, z: -96 }], archAccent: 0xff9f1c },
+    // 3) 센터 광장 ➔ 검술 경기장 진입로
+    { pts: [{ x: 18, z: 22 }, { x: 46, z: 56 }, { x: 76, z: 96 }], archAccent: 0xff2a5f },
+    // 4) 볼링 ➔ 검술 동쪽 해안 직통 대로
+    { pts: [{ x: 130, z: -74 }, { x: 146, z: -36 }, { x: 154, z: 0 }, { x: 146, z: 36 }, { x: 130, z: 74 }], archAccent: null },
+    // 5) 테니스 ➔ 볼링 북쪽 해안선 곡선 대로
+    { pts: [{ x: -105, z: -55 }, { x: -75, z: -105 }, { x: -20, z: -145 }, { x: 20, z: -158 }, { x: 54, z: -150 }], archAccent: null },
+    // 6) 테니스 ➔ 검술 남쪽 해안선 곡선 대로
+    { pts: [{ x: -105, z: 55 }, { x: -75, z: 105 }, { x: -20, z: 145 }, { x: 20, z: 158 }, { x: 54, z: 150 }], archAccent: null }
   ];
 
-  routesData.forEach((routePts) => {
-    const { routeSampled } = buildRibbonMesh(routePts, 13.0);
+  routesData.forEach((route, rIdx) => {
+    const { routeSampled } = buildRibbonMesh(route.pts, 14.0);
 
-    const lampSpacing = 28.0;
-    const treeSpacing = 34.0;
+    // 3대 메인 진입로 중간 지점에 축제 웰컴 아치 배치
+    if (route.archAccent && routeSampled.length > 6) {
+      const mid = routeSampled[Math.floor(routeSampled.length * 0.56)];
+      const archRot = Math.atan2(mid.tangent.x, mid.tangent.z);
+      addFestivalWelcomeArch(mid.pt.x, mid.pt.z, archRot, route.archAccent);
+    }
 
+    const lampSpacing = 26.0;
+    const treeSpacing = 28.0;
     let lastLampDist = 8.0;
-    let lastTreeDist = 12.0;
-
+    let lastTreeDist = 10.0;
     let accumDist = 0;
+
     for (let i = 0; i < routeSampled.length; i++) {
-      if (i > 0) {
-        accumDist += routeSampled[i].pt.distanceTo(routeSampled[i - 1].pt);
-      }
-
+      if (i > 0) accumDist += routeSampled[i].pt.distanceTo(routeSampled[i - 1].pt);
       const item = routeSampled[i];
-      const halfW = 6.5;
+      const halfW = 7.2;
 
-      // 가로등 배치 (좌우 교차 배치)
+      // 양쪽 대칭 페스티벌 가로등 + 도로를 가로지르는 만국기/스트링 라이트 가랜드!
       if (accumDist - lastLampDist >= lampSpacing) {
         lastLampDist = accumDist;
-        const side = (streetLamps.length % 2 === 0) ? 1 : -1;
-        const lampX = item.pt.x + item.norm.x * (halfW + 1.4) * side;
-        const lampZ = item.pt.z + item.norm.z * (halfW + 1.4) * side;
-        const rotY = Math.atan2(-item.norm.x * side, -item.norm.z * side);
-        const hasLight = (streetLamps.length % 2 === 0);
-        addStreetLamp(lampX, lampZ, rotY, hasLight);
+        const leftX = item.pt.x + item.norm.x * (halfW + 1.5);
+        const leftZ = item.pt.z + item.norm.z * (halfW + 1.5);
+        const rightX = item.pt.x - item.norm.x * (halfW + 1.5);
+        const rightZ = item.pt.z - item.norm.z * (halfW + 1.5);
+
+        const rotL = Math.atan2(-item.norm.x, -item.norm.z);
+        const rotR = Math.atan2(item.norm.x, item.norm.z);
+
+        const pairIdx = Math.floor(accumDist / lampSpacing) + rIdx;
+        addStreetLamp(leftX, leftZ, rotL, pairIdx % 2 === 0, pairIdx);
+        addStreetLamp(rightX, rightZ, rotR, pairIdx % 2 === 1, pairIdx + 2);
+
+        // 가로등 꼭대기 사이를 잇는 축제 만국기 & 전구 줄
+        addRoadGarlandSpan(
+          new THREE.Vector3(leftX, 7.55, leftZ),
+          new THREE.Vector3(rightX, 7.55, rightZ),
+          1.75,
+          10
+        );
       }
 
-      // 길 주변 가로수 야자수 위치 등록 ("길에는 나무가 없고 길주변에는 나무가 있어")
       if (accumDist - lastTreeDist >= treeSpacing) {
         lastTreeDist = accumDist;
-        // 길 왼쪽 야자수
         roadsideTreePositions.push(new THREE.Vector3(
-          item.pt.x + item.norm.x * (halfW + 4.2 + Math.random() * 1.5),
+          item.pt.x + item.norm.x * (halfW + 5.2 + Math.random() * 2.0),
           0,
-          item.pt.z + item.norm.z * (halfW + 4.2 + Math.random() * 1.5)
+          item.pt.z + item.norm.z * (halfW + 5.2 + Math.random() * 2.0)
         ));
-        // 길 오른쪽 야자수
         roadsideTreePositions.push(new THREE.Vector3(
-          item.pt.x - item.norm.x * (halfW + 4.2 + Math.random() * 1.5),
+          item.pt.x - item.norm.x * (halfW + 5.2 + Math.random() * 2.0),
           0,
-          item.pt.z - item.norm.z * (halfW + 4.2 + Math.random() * 1.5)
+          item.pt.z - item.norm.z * (halfW + 5.2 + Math.random() * 2.0)
         ));
       }
     }
   });
 
-  // 5. 도로 충돌 검사 함수
-  function isPointOnRoad(x, z, margin = 6.0) {
-    // 중앙 로터리 검사
-    if (Math.hypot(x, z) < 25.5 + margin) return true;
+  // 만국기 삼각 깃발 일괄 InstancedMesh 렌더링 (초고속 고프레임)
+  const pennantInst = new THREE.InstancedMesh(pennantGeo, pennantMat, allPennantTransforms.length);
+  const dummy = new THREE.Object3D();
+  const tmpColor = new THREE.Color();
+  allPennantTransforms.forEach((item, idx) => {
+    dummy.position.copy(item.pos);
+    dummy.rotation.set(0.08, item.yaw, 0);
+    dummy.scale.setScalar(1.0);
+    dummy.updateMatrix();
+    pennantInst.setMatrixAt(idx, dummy.matrix);
+    pennantInst.setColorAt(idx, tmpColor.setHex(pennantColors[item.colorIdx]));
+  });
+  pennantInst.instanceMatrix.needsUpdate = true;
+  if (pennantInst.instanceColor) pennantInst.instanceColor.needsUpdate = true;
+  pathwaysGroup.add(pennantInst);
 
-    // 경로 샘플 포인트들과의 최단 거리 검사
-    const threshold = 6.5 + margin;
+  // 페어리 스트링 라이트 전구 일괄 InstancedMesh
+  const fairyGeo = new THREE.SphereGeometry(0.24, 6, 6);
+  const fairyInst = new THREE.InstancedMesh(fairyGeo, fairyBulbMat, allFairyTransforms.length);
+  allFairyTransforms.forEach((pos, idx) => {
+    dummy.position.copy(pos);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.setScalar(1.0);
+    dummy.updateMatrix();
+    fairyInst.setMatrixAt(idx, dummy.matrix);
+
+    // 일부 전구에 은은한 야간 블룸 스프라이트 추가
+    if (idx % 3 === 0) {
+      const fGlowMat = new THREE.SpriteMaterial({
+        map: glowTex,
+        color: 0xffd573,
+        transparent: true,
+        opacity: 0.0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const sp = new THREE.Sprite(fGlowMat);
+      sp.position.copy(pos);
+      sp.scale.set(4.5, 4.5, 1);
+      pathwaysGroup.add(sp);
+      fairyGlowSprites.push({ glowMat: fGlowMat, sprite: sp });
+    }
+  });
+  fairyInst.instanceMatrix.needsUpdate = true;
+  pathwaysGroup.add(fairyInst);
+
+  function isPointOnRoad(x, z, margin = 6.5) {
+    if (Math.hypot(x, z) < 35.0 + margin) return true;
+    const threshold = 7.5 + margin;
     const threshSq = threshold * threshold;
     for (let i = 0; i < sampledPathPoints.length; i++) {
       const p = sampledPathPoints[i];
       const dx = x - p.x;
       const dz = z - p.z;
-      if (dx * dx + dz * dz < threshSq) {
-        return true;
-      }
+      if (dx * dx + dz * dz < threshSq) return true;
     }
     return false;
   }
@@ -1199,7 +1927,827 @@ export function createResortPathwaysSystem() {
     group: pathwaysGroup,
     streetLamps,
     lampBulbMaterial: lampBulbMat,
+    fairyBulbMaterial: fairyBulbMat,
+    fairyGlowSprites,
+    festivalBoothLanterns,
+    fountainLight,
+    fountainGlowMat,
+    fountainWaterMat,
     roadsideTreePositions,
-    isPointOnRoad
+    isPointOnRoad,
+    update(elapsed) {
+      // 분수대 물줄기 포물선 애니메이션
+      for (let i = 0; i < FOUNTAIN_DROPS; i++) {
+        const s = fSeeds[i];
+        const cycle = (elapsed * 0.85 + s.phase) % 1.0;
+        if (s.ring === 0) {
+          // 상단 중앙 물줄기
+          const r = cycle * 4.8;
+          const y = 10.6 + Math.sin(cycle * Math.PI) * 5.2 - cycle * 4.6;
+          fPos[i * 3] = Math.cos(s.angle) * r;
+          fPos[i * 3 + 1] = y;
+          fPos[i * 3 + 2] = Math.sin(s.angle) * r;
+        } else {
+          // 외곽 12방향 아치 물줄기
+          const r = 9.2 - cycle * 4.2;
+          const y = 1.9 + Math.sin(cycle * Math.PI) * 5.8;
+          fPos[i * 3] = Math.cos(s.angle) * r;
+          fPos[i * 3 + 1] = y;
+          fPos[i * 3 + 2] = Math.sin(s.angle) * r;
+        }
+      }
+      fGeo.attributes.position.needsUpdate = true;
+    }
   };
+}
+
+/* =========================================================================
+   6. 축제 섬 랜드마크 & 해안 리조트 데코레이션
+      - 대관람차(Ferris Wheel), 페스티벌 음악 스테이지 천막, 해안 등대,
+        우드 마리나 부두, 비치 파라솔, 자연 해안 바위 절벽
+========================================================================= */
+export function createFestivalIslandDecorations(getTerrainHeight = null) {
+  const group = new THREE.Group();
+  group.name = 'festival_island_decorations';
+
+  const glowTex = createGlowSpriteTexture();
+  const animatedRefs = {
+    ferrisWheelRotor: null,
+    ferrisCabins: [],
+    ferrisRimMat: null,
+    ferrisLight: null,
+    lighthouseBeaconGroup: null,
+    lighthouseGlowMat: null,
+    stageLight: null,
+    stageAccentMat: null,
+    lanternMats: []
+  };
+
+  const whiteSteelMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.25, metalness: 0.45 });
+  const royalBlueSteelMat = new THREE.MeshStandardMaterial({ color: 0x0d5bd9, roughness: 0.28, metalness: 0.55 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xffb703, roughness: 0.22, metalness: 0.82 });
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x7a4924, roughness: 0.78, metalness: 0.04 });
+
+  // -------------------------------------------------------------
+  // A. 남서쪽 축제 파크 대관람차 (Grand Festival Ferris Wheel) at (-105, 0, 208)
+  // -------------------------------------------------------------
+  const ferrisGroup = new THREE.Group();
+  ferrisGroup.position.set(-105, getTerrainHeight ? getTerrainHeight(-105, 208) : 0, 208);
+  ferrisGroup.rotation.y = 0.48; // 오프닝 카메라와 중앙을 향해 멋지게 사선 배치
+
+  // 원형 광장 베이스 + 레드/골드 포인트 테두리
+  const fwBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(16, 17.5, 1.4, 32),
+    new THREE.MeshStandardMaterial({ color: 0xe6d3b3, roughness: 0.55 })
+  );
+  fwBase.position.y = 0.7;
+  fwBase.receiveShadow = true;
+  ferrisGroup.add(fwBase);
+
+  const fwRim = new THREE.Mesh(new THREE.TorusGeometry(16.2, 0.5, 10, 36), royalBlueSteelMat);
+  fwRim.rotation.x = Math.PI / 2;
+  fwRim.position.y = 1.4;
+  ferrisGroup.add(fwRim);
+
+  // A-프레임 지지대 4개 (로얄 블루 스틸로 선명한 대비)
+  const legGeo = new THREE.CylinderGeometry(0.7, 1.05, 34, 10);
+  const legConfigs = [
+    { x: -7.5, z: -4.2, rz: -0.22, rx: 0.1 },
+    { x:  7.5, z: -4.2, rz:  0.22, rx: 0.1 },
+    { x: -7.5, z:  4.2, rz: -0.22, rx: -0.1 },
+    { x:  7.5, z:  4.2, rz:  0.22, rx: -0.1 }
+  ];
+  legConfigs.forEach((lc) => {
+    const leg = new THREE.Mesh(legGeo, royalBlueSteelMat);
+    leg.position.set(lc.x, 16.5, lc.z);
+    leg.rotation.set(lc.rx, 0, lc.rz);
+    leg.castShadow = true;
+    ferrisGroup.add(leg);
+  });
+
+  // 회전 휠 로터
+  const rotor = new THREE.Group();
+  rotor.position.set(0, 31.0, 0);
+
+  const wheelR = 23.0;
+  const ferrisRimMat = new THREE.MeshStandardMaterial({
+    color: 0xffb703,
+    emissive: 0xff8800,
+    emissiveIntensity: 0.18,
+    roughness: 0.22,
+    metalness: 0.65
+  });
+  animatedRefs.ferrisRimMat = ferrisRimMat;
+
+  [-2.6, 2.6].forEach((zOff) => {
+    const outerRim = new THREE.Mesh(new THREE.TorusGeometry(wheelR, 0.62, 10, 48), royalBlueSteelMat);
+    outerRim.position.z = zOff;
+    outerRim.castShadow = true;
+    rotor.add(outerRim);
+
+    const neonRim = new THREE.Mesh(new THREE.TorusGeometry(wheelR - 2.6, 0.42, 8, 48), ferrisRimMat);
+    neonRim.position.z = zOff;
+    rotor.add(neonRim);
+  });
+
+  // 중앙 허브
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(3.0, 3.0, 7.2, 20), goldMat);
+  hub.rotation.x = Math.PI / 2;
+  rotor.add(hub);
+
+  // 14개 스포크 + 선명한 보석톤 곤돌라 캐빈
+  const cabinColors = [0xe6194b, 0x0096c7, 0xffb703, 0x00b894, 0xf75c03, 0x7209b7, 0xff3b78];
+  const spokeGeo = new THREE.CylinderGeometry(0.22, 0.22, wheelR * 2, 6);
+  const cabinBodyGeo = new THREE.SphereGeometry(2.35, 14, 12);
+  const cabinCapGeo = new THREE.ConeGeometry(2.5, 1.6, 12);
+
+  for (let i = 0; i < 14; i++) {
+    const ang = (i / 14) * Math.PI * 2;
+    if (i < 7) {
+      [-2.4, 2.4].forEach((zOff) => {
+        const spoke = new THREE.Mesh(spokeGeo, whiteSteelMat);
+        spoke.rotation.z = ang;
+        spoke.position.z = zOff;
+        rotor.add(spoke);
+      });
+    }
+
+    const cabinPivot = new THREE.Group();
+    cabinPivot.position.set(Math.cos(ang) * wheelR, Math.sin(ang) * wheelR, 0);
+
+    const cCol = cabinColors[i % cabinColors.length];
+    const cMat = new THREE.MeshPhysicalMaterial({
+      color: cCol,
+      roughness: 0.22,
+      metalness: 0.12,
+      clearcoat: 0.85,
+      emissive: cCol,
+      emissiveIntensity: 0.12
+    });
+    const cab = new THREE.Mesh(cabinBodyGeo, cMat);
+    cab.position.y = -2.2;
+    cab.scale.set(1.0, 1.05, 1.15);
+    cab.castShadow = true;
+    cabinPivot.add(cab);
+
+    const cap = new THREE.Mesh(cabinCapGeo, whiteSteelMat);
+    cap.position.y = -0.2;
+    cabinPivot.add(cap);
+
+    rotor.add(cabinPivot);
+    animatedRefs.ferrisCabins.push(cabinPivot);
+  }
+
+  const ferrisLight = new THREE.PointLight(0xffb703, 0.0, 110, 1.3);
+  ferrisLight.position.set(0, 31, 6);
+  ferrisGroup.add(ferrisLight);
+  animatedRefs.ferrisLight = ferrisLight;
+
+  ferrisGroup.add(rotor);
+  animatedRefs.ferrisWheelRotor = rotor;
+  group.add(ferrisGroup);
+
+  // -------------------------------------------------------------
+  // B. 남쪽 중앙 페스티벌 서커스 파빌리온 / 뮤직 스테이지 (-6, 0, 202)
+  // -------------------------------------------------------------
+  const stageGroup = new THREE.Group();
+  stageGroup.position.set(-6, getTerrainHeight ? getTerrainHeight(-6, 202) : 0, 202);
+  stageGroup.rotation.y = 0.15;
+
+  const deck = new THREE.Mesh(new THREE.CylinderGeometry(16, 17, 1.5, 32), woodMat);
+  deck.position.y = 0.75;
+  deck.receiveShadow = true;
+  stageGroup.add(deck);
+
+  const tentTex = createStripedAwningTexture('#ff2a5f', '#ffffff');
+  tentTex.repeat.set(3, 1);
+  const tentRoofMat = new THREE.MeshStandardMaterial({ map: tentTex, roughness: 0.45, side: THREE.DoubleSide });
+  const bigTop = new THREE.Mesh(new THREE.ConeGeometry(15.5, 11.5, 24, 1, true), tentRoofMat);
+  bigTop.position.y = 12.2;
+  bigTop.castShadow = true;
+  bigTop.receiveShadow = true;
+  stageGroup.add(bigTop);
+
+  // 빅탑 기둥 8개
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 7.2, 8), whiteSteelMat);
+    p.position.set(Math.cos(a) * 13.8, 4.4, Math.sin(a) * 13.8);
+    p.castShadow = true;
+    stageGroup.add(p);
+  }
+
+  // 빅탑 꼭대기 깃발
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 5.5, 8), goldMat);
+  mast.position.y = 19.6;
+  stageGroup.add(mast);
+
+  const flagMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(5.0, 2.4),
+    new THREE.MeshStandardMaterial({ color: 0xffbe0b, roughness: 0.4, side: THREE.DoubleSide })
+  );
+  flagMesh.position.set(2.5, 21.2, 0);
+  stageGroup.add(flagMesh);
+
+  const stageAccentMat = new THREE.MeshStandardMaterial({
+    color: 0x00f5ff,
+    emissive: 0x00d4ff,
+    emissiveIntensity: 0.25,
+    roughness: 0.2
+  });
+  animatedRefs.stageAccentMat = stageAccentMat;
+  const stageRing = new THREE.Mesh(new THREE.TorusGeometry(15.2, 0.4, 8, 36), stageAccentMat);
+  stageRing.rotation.x = Math.PI / 2;
+  stageRing.position.y = 6.8;
+  stageGroup.add(stageRing);
+
+  const stageLight = new THREE.PointLight(0xffcf60, 0.0, 80, 1.3);
+  stageLight.position.set(0, 7.2, 0);
+  stageGroup.add(stageLight);
+  animatedRefs.stageLight = stageLight;
+
+  group.add(stageGroup);
+
+  // -------------------------------------------------------------
+  // C. 북서쪽 해안 곶의 빨간 줄무늬 축제 등대 (Coastal Resort Lighthouse) at (-242, 0, -172)
+  // -------------------------------------------------------------
+  const lhGroup = new THREE.Group();
+  lhGroup.position.set(-242, getTerrainHeight ? getTerrainHeight(-242, -172) : 0, -172);
+
+  const lhTex = createStripedAwningTexture('#e63946', '#ffffff');
+  lhTex.rotation = Math.PI / 2;
+  lhTex.center.set(0.5, 0.5);
+  const lhTower = new THREE.Mesh(
+    new THREE.CylinderGeometry(3.4, 5.6, 30, 20),
+    new THREE.MeshStandardMaterial({ map: lhTex, roughness: 0.42 })
+  );
+  lhTower.position.y = 15;
+  lhTower.castShadow = true;
+  lhTower.receiveShadow = true;
+  lhGroup.add(lhTower);
+
+  const lhBalcony = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.2, 1.2, 20), whiteSteelMat);
+  lhBalcony.position.y = 30.2;
+  lhGroup.add(lhBalcony);
+
+  const lhLampRoom = new THREE.Mesh(
+    new THREE.CylinderGeometry(3.0, 3.0, 4.2, 16),
+    new THREE.MeshStandardMaterial({ color: 0xfff3b0, emissive: 0xffd166, emissiveIntensity: 0.6, roughness: 0.1 })
+  );
+  lhLampRoom.position.y = 32.8;
+  lhGroup.add(lhLampRoom);
+
+  const lhRoof = new THREE.Mesh(
+    new THREE.ConeGeometry(4.0, 4.2, 16),
+    new THREE.MeshStandardMaterial({ color: 0xd62828, roughness: 0.35 })
+  );
+  lhRoof.position.y = 37.0;
+  lhRoof.castShadow = true;
+  lhGroup.add(lhRoof);
+
+  // 회전 등대 불빛 글로우
+  const beaconGroup = new THREE.Group();
+  beaconGroup.position.y = 32.8;
+  const lhGlowMat = new THREE.SpriteMaterial({
+    map: glowTex,
+    color: 0xffe899,
+    transparent: true,
+    opacity: 0.15,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+  const lhGlow = new THREE.Sprite(lhGlowMat);
+  lhGlow.scale.set(28, 28, 1);
+  beaconGroup.add(lhGlow);
+  lhGroup.add(beaconGroup);
+
+  animatedRefs.lighthouseBeaconGroup = beaconGroup;
+  animatedRefs.lighthouseGlowMat = lhGlowMat;
+  group.add(lhGroup);
+
+  // -------------------------------------------------------------
+  // D. 남쪽 해변 우드 마리나 부두 (Wooden Resort Marina Pier) + 비치 파라솔 & 카바나
+  // -------------------------------------------------------------
+  const pierGroup = new THREE.Group();
+  pierGroup.position.set(-48, 0.55, 345);
+  pierGroup.rotation.y = -0.14;
+
+  const pierDeck = new THREE.Mesh(new THREE.BoxGeometry(11, 0.8, 72), woodMat);
+  pierDeck.position.set(0, 0.2, 22);
+  pierDeck.castShadow = true;
+  pierDeck.receiveShadow = true;
+  pierGroup.add(pierDeck);
+
+  // 부두 나무 말뚝
+  const pilingGeo = new THREE.CylinderGeometry(0.45, 0.5, 4.6, 8);
+  const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x4f311b, roughness: 0.85 });
+  for (let z = -10; z <= 56; z += 11) {
+    [-5.1, 5.1].forEach((xOff) => {
+      const pile = new THREE.Mesh(pilingGeo, darkWoodMat);
+      pile.position.set(xOff, -0.5, z);
+      pile.castShadow = true;
+      pierGroup.add(pile);
+    });
+  }
+  // 부두 끝 T자 선착장
+  const pierHead = new THREE.Mesh(new THREE.BoxGeometry(28, 0.8, 10), woodMat);
+  pierHead.position.set(0, 0.2, 58);
+  pierHead.castShadow = true;
+  pierHead.receiveShadow = true;
+  pierGroup.add(pierHead);
+  group.add(pierGroup);
+
+  // 컬러풀 비치 파라솔 군락 (남쪽·서쪽·동쪽 모래사장 위)
+  const umbrellaColors = ['#ff2a5f', '#00b4d8', '#ffbe0b', '#06d6a0', '#ff6b35'];
+  const umbrellaMats = umbrellaColors.map((c) => new THREE.MeshStandardMaterial({
+    map: createStripedAwningTexture(c, '#ffffff'),
+    roughness: 0.48,
+    side: THREE.DoubleSide
+  }));
+  const umbPoleGeo = new THREE.CylinderGeometry(0.14, 0.14, 5.2, 6);
+  const umbTopGeo = new THREE.ConeGeometry(4.2, 1.4, 12);
+  const loungerGeo = new THREE.BoxGeometry(1.8, 0.4, 4.2);
+  const loungerMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
+
+  const beachSpots = [
+    { x: -125, z: 335 }, { x: -102, z: 344 }, { x: -78, z: 348 },
+    { x: -12,  z: 356 }, { x: 14,   z: 354 }, { x: 42,  z: 348 },
+    { x: 68,   z: 340 }, { x: -240, z: 278 }, { x: -265, z: 255 },
+    { x: 275,  z: 245 }, { x: 295,  z: 215 }, { x: 325,  z: -25 },
+    { x: 328,  z: 10 },  { x: 320,  z: 45 }
+  ];
+
+  beachSpots.forEach((bs, idx) => {
+    const umb = new THREE.Group();
+    const by = getTerrainHeight ? getTerrainHeight(bs.x, bs.z) : -0.25;
+    umb.position.set(bs.x, Math.max(-0.45, by), bs.z);
+
+    const pole = new THREE.Mesh(umbPoleGeo, whiteSteelMat);
+    pole.position.y = 2.6;
+    pole.castShadow = true;
+    umb.add(pole);
+
+    const top = new THREE.Mesh(umbTopGeo, umbrellaMats[idx % umbrellaMats.length]);
+    top.position.y = 5.1;
+    top.rotation.z = (idx % 2 === 0 ? 1 : -1) * 0.12;
+    top.castShadow = true;
+    umb.add(top);
+
+    const lounger = new THREE.Mesh(loungerGeo, loungerMat);
+    lounger.position.set(1.8, 0.35, 0.5);
+    lounger.rotation.y = Math.atan2(bs.x, bs.z);
+    lounger.castShadow = true;
+    umb.add(lounger);
+
+    group.add(umb);
+  });
+
+  // -------------------------------------------------------------
+  // E. 자연 해안 석회암 바위 클러스터 (Coastal Rocks & Headland Boulders)
+  // -------------------------------------------------------------
+  const rockGeo = new THREE.DodecahedronGeometry(1.0, 1);
+  // 유기적 울퉁불퉁함 추가
+  const rPosAttr = rockGeo.attributes.position;
+  for (let i = 0; i < rPosAttr.count; i++) {
+    const vx = rPosAttr.getX(i), vy = rPosAttr.getY(i), vz = rPosAttr.getZ(i);
+    const n = 0.85 + 0.3 * Math.sin(vx * 3.1 + vy * 2.7) * Math.cos(vz * 3.4);
+    rPosAttr.setXYZ(i, vx * n, vy * n * 0.68, vz * n);
+  }
+  rockGeo.computeVertexNormals();
+
+  const rockMat = new THREE.MeshStandardMaterial({
+    color: 0x9aa3ab,
+    roughness: 0.88,
+    metalness: 0.04,
+    flatShading: true
+  });
+
+  const rockClusters = [
+    { x: -345, z: -135, n: 6 }, { x: -355, z: 120, n: 5 },
+    { x: -245, z: -295, n: 6 }, { x: 255,  z: -290, n: 6 },
+    { x: 350,  z: -135, n: 5 }, { x: 348,  z: 145, n: 5 },
+    { x: 185,  z: 328,  n: 5 }, { x: -190, z: 322, n: 5 },
+    { x: 15,   z: -362, n: 6 }
+  ];
+
+  const rockInstList = [];
+  rockClusters.forEach((rc) => {
+    for (let k = 0; k < rc.n; k++) {
+      const ang = (k / rc.n) * Math.PI * 2 + Math.random() * 0.6;
+      const dist = k === 0 ? 0 : 7 + Math.random() * 14;
+      const rx = rc.x + Math.cos(ang) * dist;
+      const rz = rc.z + Math.sin(ang) * dist;
+      const s = k === 0 ? 6.5 + Math.random() * 4.0 : 2.8 + Math.random() * 4.2;
+      rockInstList.push({ x: rx, z: rz, s, rotY: Math.random() * Math.PI * 2 });
+    }
+  });
+
+  const rockInst = new THREE.InstancedMesh(rockGeo, rockMat, rockInstList.length);
+  rockInst.castShadow = true;
+  rockInst.receiveShadow = true;
+  const rDummy = new THREE.Object3D();
+  const rCol = new THREE.Color();
+  const rockShades = [0x909ca6, 0x7d8791, 0xa8a296, 0x6f7882];
+  rockInstList.forEach((rk, i) => {
+    const ry = getTerrainHeight ? getTerrainHeight(rk.x, rk.z) : -0.3;
+    rDummy.position.set(rk.x, ry + rk.s * 0.22, rk.z);
+    rDummy.scale.set(rk.s * 1.3, rk.s * 0.78, rk.s * 1.15);
+    rDummy.rotation.set(0.1, rk.rotY, 0.08);
+    rDummy.updateMatrix();
+    rockInst.setMatrixAt(i, rDummy.matrix);
+    rockInst.setColorAt(i, rCol.setHex(rockShades[i % rockShades.length]));
+  });
+  rockInst.instanceMatrix.needsUpdate = true;
+  if (rockInst.instanceColor) rockInst.instanceColor.needsUpdate = true;
+  group.add(rockInst);
+
+  return {
+    group,
+    refs: animatedRefs,
+    update(elapsed) {
+      if (animatedRefs.ferrisWheelRotor) {
+        const rot = elapsed * 0.16;
+        animatedRefs.ferrisWheelRotor.rotation.z = rot;
+        // 곤돌라는 중력 방향으로 항상 수직 유지
+        animatedRefs.ferrisCabins.forEach((cab) => {
+          cab.rotation.z = -rot;
+        });
+      }
+      if (animatedRefs.lighthouseBeaconGroup) {
+        animatedRefs.lighthouseBeaconGroup.rotation.y = elapsed * 1.1;
+      }
+    },
+    setTimeOfDay(mode) {
+      const isNight = mode === 'night';
+      const isSunset = mode === 'sunset';
+      if (animatedRefs.ferrisRimMat) {
+        animatedRefs.ferrisRimMat.emissiveIntensity = isNight ? 2.2 : isSunset ? 0.95 : 0.15;
+      }
+      if (animatedRefs.ferrisLight) {
+        animatedRefs.ferrisLight.intensity = isNight ? 3.2 : isSunset ? 1.2 : 0.0;
+      }
+      if (animatedRefs.stageAccentMat) {
+        animatedRefs.stageAccentMat.emissiveIntensity = isNight ? 2.0 : isSunset ? 0.85 : 0.18;
+      }
+      if (animatedRefs.stageLight) {
+        animatedRefs.stageLight.intensity = isNight ? 2.6 : isSunset ? 1.0 : 0.0;
+      }
+      if (animatedRefs.lighthouseGlowMat) {
+        animatedRefs.lighthouseGlowMat.opacity = isNight ? 0.95 : isSunset ? 0.65 : 0.18;
+      }
+    }
+  };
+}
+
+/* =========================================================================
+   7. 보태니컬 잎사귀 질감의 풍성한 열대 수목 & 자연 꽃 덤불 군락
+      - 로우폴리 폴리곤 느낌을 완전히 없애고 고해상도 잎사귀 클러스터 텍스처 + 범프맵 + 다층 유기적 수관으로 제작
+========================================================================= */
+function createBotanicalFoliageTextures() {
+  const diffCanvas = document.createElement('canvas');
+  diffCanvas.width = 256;
+  diffCanvas.height = 256;
+  const ctx = diffCanvas.getContext('2d');
+
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = 256;
+  bumpCanvas.height = 256;
+  const bCtx = bumpCanvas.getContext('2d');
+
+  // 어두운 안쪽 잎 그림자 베이스
+  ctx.fillStyle = '#3b4a38';
+  ctx.fillRect(0, 0, 256, 256);
+  bCtx.fillStyle = '#202020';
+  bCtx.fillRect(0, 0, 256, 256);
+
+  // 수백 장의 겹쳐진 열대 잎사귀 디테일 그리기 (빛을 받는 잎은 밝게, 안쪽 잎은 어둡게)
+  for (let i = 0; i < 420; i++) {
+    const x = Math.random() * 256;
+    const y = Math.random() * 256;
+    const ang = Math.random() * Math.PI * 2;
+    const rx = 6 + Math.random() * 11;
+    const ry = 3.5 + Math.random() * 5.5;
+    const lum = 135 + Math.floor((i / 420) * 118); // 위층 잎일수록 밝고 햇살 반사
+    const tint = 215 + Math.floor(Math.random() * 40);
+
+    // 타일 경계 래핑 처리
+    for (let ox = -256; ox <= 256; ox += 256) {
+      for (let oy = -256; oy <= 256; oy += 256) {
+        if (x + ox < -20 || x + ox > 276 || y + oy < -20 || y + oy > 276) continue;
+        ctx.save();
+        ctx.translate(x + ox, y + oy);
+        ctx.rotate(ang);
+        ctx.fillStyle = `rgb(${Math.floor(lum * 0.92)}, ${Math.min(255, tint)}, ${Math.floor(lum * 0.85)})`;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        bCtx.save();
+        bCtx.translate(x + ox, y + oy);
+        bCtx.rotate(ang);
+        const bv = Math.min(255, Math.floor(60 + (i / 420) * 195));
+        bCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+        bCtx.beginPath();
+        bCtx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+        bCtx.fill();
+        bCtx.restore();
+      }
+    }
+  }
+
+  const diffTex = new THREE.CanvasTexture(diffCanvas);
+  diffTex.colorSpace = THREE.SRGBColorSpace;
+  diffTex.wrapS = THREE.RepeatWrapping;
+  diffTex.wrapT = THREE.RepeatWrapping;
+  diffTex.repeat.set(2, 2);
+  diffTex.anisotropy = 8;
+
+  const bumpTex = new THREE.CanvasTexture(bumpCanvas);
+  bumpTex.wrapS = THREE.RepeatWrapping;
+  bumpTex.wrapT = THREE.RepeatWrapping;
+  bumpTex.repeat.set(2, 2);
+
+  return { diffTex, bumpTex };
+}
+
+export function createLushFestivalVegetation(stadiumCenters = [], isRoadCollision = null, getTerrainHeight = null) {
+  const group = new THREE.Group();
+  group.name = 'lush_festival_vegetation';
+
+  const { diffTex: foliageDiff, bumpTex: foliageBump } = createBotanicalFoliageTextures();
+
+  // 금지 영역 (대관람차, 스테이지, 등대, 중앙 광장)
+  const landmarkClearances = [
+    { x: 0,    z: 0,    r: 48 },
+    { x: -105, z: 208,  r: 26 },
+    { x: -6,   z: 202,  r: 26 },
+    { x: -242, z: -172, r: 18 }
+  ];
+
+  function isBlocked(x, z, extraMargin = 0) {
+    for (const sc of stadiumCenters) {
+      if (Math.hypot(x - sc.x, z - sc.z) < sc.radius + extraMargin) return true;
+    }
+    for (const lm of landmarkClearances) {
+      if (Math.hypot(x - lm.x, z - lm.z) < lm.r + extraMargin) return true;
+    }
+    if (isRoadCollision && isRoadCollision(x, z, 7.5 + extraMargin)) return true;
+    return false;
+  }
+
+  // ---- A. 사실적인 다층 수관 열대 활엽수 & 남국 꽃나무(Royal Poinciana / Bougainvillea) 115그루 ----
+  const trunkGeo = new THREE.CylinderGeometry(0.38, 0.92, 6.8, 9);
+  trunkGeo.translate(0, 3.4, 0);
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a1e, roughness: 0.92, metalness: 0.0 });
+
+  // 부드럽고 둥근 고해상도 잎사귀 덩어리(Smooth Sphere + 부드러운 유기적 요철 + 잎사귀 범프맵)
+  const canopyGeo = new THREE.SphereGeometry(3.2, 20, 16);
+  const cPos = canopyGeo.attributes.position;
+  for (let i = 0; i < cPos.count; i++) {
+    const vx = cPos.getX(i), vy = cPos.getY(i), vz = cPos.getZ(i);
+    const bump = 0.92 + 0.14 * Math.sin(vx * 1.15 + vz * 1.05) * Math.cos(vy * 1.35);
+    cPos.setXYZ(i, vx * bump, vy * bump * 0.72, vz * bump);
+  }
+  canopyGeo.computeVertexNormals();
+
+  const canopyMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: foliageDiff,
+    bumpMap: foliageBump,
+    bumpScale: 1.4,
+    roughness: 0.72,
+    metalness: 0.0
+  });
+
+  const treeTransforms = [];
+  const canopyTransforms = [];
+
+  // 리얼한 깊은 열대 녹음 + 은은하고 고급스러운 플레임트리/부겐빌레아 개화수
+  const lushGreens = [0x1c7a36, 0x248c3a, 0x2d9e40, 0x16662e, 0x36a844];
+  const blossomCols = [0xe84855, 0xf46036, 0xf29f05, 0xd6336c];
+
+  const MAX_TREES = 115;
+  for (let attempt = 0; attempt < 950 && treeTransforms.length < MAX_TREES; attempt++) {
+    const ang = Math.random() * Math.PI * 2;
+    const r = 48 + Math.pow(Math.random(), 0.72) * 286;
+    const tx = Math.cos(ang) * r;
+    const tz = Math.sin(ang) * r;
+    if (isBlocked(tx, tz, 4.2)) continue;
+
+    const ty = getTerrainHeight ? getTerrainHeight(tx, tz) : 0;
+    if (ty < -0.05) continue;
+
+    const s = 1.2 + Math.random() * 1.1;
+    const isBlossom = attempt % 6 === 0;
+    const baseGreen = lushGreens[treeTransforms.length % lushGreens.length];
+    const topCol = isBlossom ? blossomCols[treeTransforms.length % blossomCols.length] : baseGreen;
+
+    treeTransforms.push({ x: tx, y: ty, z: tz, s, rotY: Math.random() * Math.PI * 2 });
+
+    // 각 나무마다 5개의 다층 보태니컬 잎 클러스터 (하단 그늘 잎 + 상단 햇살/개화 잎)
+    canopyTransforms.push({ x: tx, y: ty + 6.9 * s, z: tz, sx: 1.42 * s, sy: 1.05 * s, sz: 1.42 * s, col: topCol });
+    const a1 = Math.random() * Math.PI * 2;
+    for (let k = 0; k < 4; k++) {
+      const ka = a1 + (k / 4) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+      const rad = (2.1 + Math.random() * 0.8) * s;
+      canopyTransforms.push({
+        x: tx + Math.cos(ka) * rad,
+        y: ty + (5.2 + (k % 2) * 0.7) * s,
+        z: tz + Math.sin(ka) * rad,
+        sx: (0.95 + Math.random() * 0.25) * s,
+        sy: (0.78 + Math.random() * 0.18) * s,
+        sz: (0.95 + Math.random() * 0.25) * s,
+        col: k % 2 === 0 ? topCol : baseGreen
+      });
+    }
+  }
+
+  const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, treeTransforms.length);
+  trunkInst.castShadow = true;
+  trunkInst.receiveShadow = true;
+  const dummy = new THREE.Object3D();
+  treeTransforms.forEach((tr, i) => {
+    dummy.position.set(tr.x, tr.y - 0.2, tr.z);
+    dummy.scale.set(tr.s, tr.s, tr.s);
+    dummy.rotation.set(0, tr.rotY, (Math.random() - 0.5) * 0.08);
+    dummy.updateMatrix();
+    trunkInst.setMatrixAt(i, dummy.matrix);
+  });
+  trunkInst.instanceMatrix.needsUpdate = true;
+  group.add(trunkInst);
+
+  const canopyInst = new THREE.InstancedMesh(canopyGeo, canopyMat, canopyTransforms.length);
+  canopyInst.castShadow = true;
+  canopyInst.receiveShadow = true;
+  const col = new THREE.Color();
+  canopyTransforms.forEach((cp, i) => {
+    dummy.position.set(cp.x, cp.y, cp.z);
+    dummy.scale.set(cp.sx, cp.sy, cp.sz);
+    dummy.rotation.set(0, i * 1.1, 0);
+    dummy.updateMatrix();
+    canopyInst.setMatrixAt(i, dummy.matrix);
+    canopyInst.setColorAt(i, col.setHex(cp.col));
+  });
+  canopyInst.instanceMatrix.needsUpdate = true;
+  if (canopyInst.instanceColor) canopyInst.instanceColor.needsUpdate = true;
+  group.add(canopyInst);
+
+  // ---- B. 자연스러운 리조트 녹음 관목 & 히비스커스 조경 덤불 (둥글고 잎 질감 살아있는 조경) ----
+  const bushGeo = new THREE.SphereGeometry(1.55, 14, 12);
+  const bushMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: foliageDiff,
+    bumpMap: foliageBump,
+    bumpScale: 1.0,
+    roughness: 0.76,
+    metalness: 0.0
+  });
+  // 대부분 자연스러운 딥그린 관목, 약 20%만 고급스러운 꽃 덤불
+  const bushCols = [0x1b7834, 0x238a3b, 0x2c9942, 0x16632c, 0x288f3d, 0xe84868, 0xf28c28];
+  const bushList = [];
+
+  for (let attempt = 0; attempt < 1100 && bushList.length < 240; attempt++) {
+    const ang = Math.random() * Math.PI * 2;
+    const r = 36 + Math.random() * 305;
+    const bx = Math.cos(ang) * r;
+    const bz = Math.sin(ang) * r;
+    if (isBlocked(bx, bz, 1.2)) continue;
+    const by = getTerrainHeight ? getTerrainHeight(bx, bz) : 0;
+    if (by < -0.05) continue;
+
+    bushList.push({
+      x: bx, y: by, z: bz,
+      s: 0.78 + Math.random() * 1.05,
+      col: bushCols[bushList.length % bushCols.length]
+    });
+  }
+
+  const bushInst = new THREE.InstancedMesh(bushGeo, bushMat, bushList.length);
+  bushInst.castShadow = true;
+  bushInst.receiveShadow = true;
+  bushList.forEach((b, i) => {
+    dummy.position.set(b.x, b.y + b.s * 0.55, b.z);
+    dummy.scale.set(b.s * 1.32, b.s * 0.72, b.s * 1.24);
+    dummy.rotation.set(0, i * 0.9, 0);
+    dummy.updateMatrix();
+    bushInst.setMatrixAt(i, dummy.matrix);
+    bushInst.setColorAt(i, col.setHex(b.col));
+  });
+  bushInst.instanceMatrix.needsUpdate = true;
+  if (bushInst.instanceColor) bushInst.instanceColor.needsUpdate = true;
+  group.add(bushInst);
+
+  return group;
+}
+
+/* =========================================================================
+   8. 유선형 리조트 럭셔리 세일링 요트 & 카타마란 선단 (Upgraded Boats)
+========================================================================= */
+export function createLuxuryBoatsGroup() {
+  const boatsGroup = new THREE.Group();
+  boatsGroup.name = 'luxury_resort_boats';
+
+  const hullMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.18, metalness: 0.08, clearcoat: 0.9 });
+  const deckMat = new THREE.MeshStandardMaterial({ color: 0xc28e5a, roughness: 0.65 });
+  const cabinGlassMat = new THREE.MeshPhysicalMaterial({ color: 0x0a2540, roughness: 0.08, metalness: 0.4, clearcoat: 1.0 });
+  const mastMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.25, metalness: 0.75 });
+
+  // 유선형 선체 지오메트리
+  const hullShape = new THREE.Shape();
+  hullShape.moveTo(0, 10.5);
+  hullShape.quadraticCurveTo(4.2, 4.5, 3.6, -7.5);
+  hullShape.lineTo(-3.6, -7.5);
+  hullShape.quadraticCurveTo(-4.2, 4.5, 0, 10.5);
+  const hullGeo = new THREE.ExtrudeGeometry(hullShape, {
+    depth: 2.6,
+    bevelEnabled: true,
+    bevelSegments: 2,
+    steps: 1,
+    bevelSize: 0.5,
+    bevelThickness: 0.45
+  });
+  hullGeo.rotateX(Math.PI / 2);
+
+  // 삼각 돛 (메인세일 + 지브)
+  const mainSailGeo = new THREE.BufferGeometry();
+  mainSailGeo.setAttribute('position', new THREE.Float32BufferAttribute([
+    0, 0, 0,  0, 17.5, 0,  0, 1.5, -9.2
+  ], 3));
+  mainSailGeo.computeVertexNormals();
+
+  const jibSailGeo = new THREE.BufferGeometry();
+  jibSailGeo.setAttribute('position', new THREE.Float32BufferAttribute([
+    0, 1.5, 0.5,  0, 14.5, 0.5,  0, 2.0, 7.6
+  ], 3));
+  jibSailGeo.computeVertexNormals();
+
+  const boatSpecs = [
+    { x: -115, z: 430, rot: 0.65,  sailCol: 0xff3b5c, scale: 1.15 },
+    { x: 18,   z: 445, rot: -0.55, sailCol: 0x00b4d8, scale: 1.2 },
+    { x: -345, z: 345, rot: 0.45,  sailCol: 0xffbe0b, scale: 1.1 },
+    { x: 395,  z: -65, rot: -1.15, sailCol: 0xff6b35, scale: 1.25 },
+    { x: -95,  z: -435, rot: 2.05, sailCol: 0x06d6a0, scale: 1.15 },
+    { x: 265,  z: 365, rot: -2.2,  sailCol: 0x9b5de5, scale: 1.05 }
+  ];
+
+  boatSpecs.forEach((bs) => {
+    const boat = new THREE.Group();
+
+    const hull = new THREE.Mesh(hullGeo, hullMat);
+    hull.position.y = 1.6;
+    hull.castShadow = true;
+    hull.receiveShadow = true;
+    boat.add(hull);
+
+    // 스트라이프 선체 띠
+    const stripe = new THREE.Mesh(
+      new THREE.BoxGeometry(7.6, 0.45, 13.5),
+      new THREE.MeshStandardMaterial({ color: bs.sailCol, roughness: 0.3 })
+    );
+    stripe.position.set(0, 1.0, -0.5);
+    boat.add(stripe);
+
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.3, 12.0), deckMat);
+    deck.position.set(0, 2.05, -0.8);
+    boat.add(deck);
+
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(4.0, 1.8, 5.2), cabinGlassMat);
+    cabin.position.set(0, 2.8, -1.6);
+    boat.add(cabin);
+
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 19.5, 8), mastMat);
+    mast.position.set(0, 11.2, 0.8);
+    mast.castShadow = true;
+    boat.add(mast);
+
+    const mainSailMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.55,
+      side: THREE.DoubleSide
+    });
+    const mainSail = new THREE.Mesh(mainSailGeo, mainSailMat);
+    mainSail.position.set(0, 2.8, 0.6);
+    mainSail.rotation.y = 0.14;
+    mainSail.castShadow = true;
+    boat.add(mainSail);
+
+    const jibMat = new THREE.MeshStandardMaterial({
+      color: bs.sailCol,
+      roughness: 0.5,
+      side: THREE.DoubleSide
+    });
+    const jib = new THREE.Mesh(jibSailGeo, jibMat);
+    jib.position.set(0, 2.8, 0.8);
+    jib.rotation.y = -0.1;
+    jib.castShadow = true;
+    boat.add(jib);
+
+    boat.position.set(bs.x, -0.45, bs.z);
+    boat.rotation.y = bs.rot;
+    boat.scale.setScalar(bs.scale);
+    boatsGroup.add(boat);
+  });
+
+  return boatsGroup;
 }

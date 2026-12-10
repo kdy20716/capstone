@@ -32,7 +32,21 @@ function initApp() {
     }, 500);
   }
   const todParam = new URLSearchParams(location.search).get('tod');
-  if (islandViewer && todParam) islandViewer.setTimeOfDay(todParam);
+  if (islandViewer && todParam) {
+    islandViewer.setTimeOfDay(todParam, 0);
+    const todInitBtn = document.getElementById('btn-tod-toggle');
+    if (todInitBtn) {
+      if (todParam === 'sunset') {
+        todInitBtn.innerHTML = '🌙 나이트 모드';
+        todInitBtn.classList.remove('tod-night');
+        todInitBtn.classList.add('tod-sunset');
+      } else if (todParam === 'night') {
+        todInitBtn.innerHTML = '☀️ 데이 모드';
+        todInitBtn.classList.remove('tod-sunset');
+        todInitBtn.classList.add('tod-night');
+      }
+    }
+  }
 
   // 2. Initialize Model Inspect Modal Viewer
   const inspectCanvas = document.getElementById('inspect-canvas-container');
