@@ -20,7 +20,9 @@ import {
   createResortPathwaysSystem,
   createFestivalIslandDecorations,
   createLushFestivalVegetation,
-  createLuxuryBoatsGroup
+  createSailingBoatsSystem,
+  createFestivalAirplanesSystem,
+  createWalkingVisitorsSystem
 } from './procedural-assets.js';
 import { ModelInspectModalViewer } from './model-inspector.js';
 
@@ -86,6 +88,9 @@ class TennisIslandCinematicViewer {
     this.skyClouds = null;
     this.foamRings = [];
     this.sunCoronaSprite = null;
+    this.sailingBoatsSystem = null;
+    this.airplanesSystem = null;
+    this.walkingVisitorsSystem = null;
 
     this.initScene();
     this.initEmotionalSky();
@@ -841,19 +846,31 @@ class TennisIslandCinematicViewer {
       console.error('Failed to load palm_tree.glb:', err);
     });
 
-    // 7. 유선형 리조트 럭셔리 세일링 요트 선단
-    this.boatsGroup = createLuxuryBoatsGroup();
+    // 7. 바다 위를 실제로 항해하는 유람선 · 럭셔리 세일링 요트 · 스피드보트 선단
+    this.sailingBoatsSystem = createSailingBoatsSystem();
+    this.boatsGroup = this.sailingBoatsSystem.group;
     this.scene.add(this.boatsGroup);
+
+    // 8. 도로·중앙 축제 광장·대관람차·스테이지를 활기차게 걸어 다니는 축제 방문객 96명
+    this.walkingVisitorsSystem = createWalkingVisitorsSystem(
+      this.resortPathways ? this.resortPathways.routeCurves : [],
+      getMainIslandHeight
+    );
+    this.islandGroup.add(this.walkingVisitorsSystem.group);
   }
 
   initAtmosphereParticles() {
-    // 1. 닌텐도 스위치 스포츠 감성 알록달록 하늘 풍선 (Floating Balloons)
+    // 1. 닌텐도 스위치 스포츠 감성 알록달록 하늘 풍선 & 열기구 (Floating Balloons)
     this.balloonsSystem = createFloatingBalloonsGroup();
     this.islandGroup.add(this.balloonsSystem.group);
 
     // 2. 하늘에 쉼 없이 펑펑 터지는 축제 폭죽 (Continuous Fireworks)
     this.fireworksSystem = createFestiveFireworksSystem();
     this.scene.add(this.fireworksSystem.group);
+
+    // 3. 하늘을 선회하는 축제 프로펠러 비행기 편대 (스카이 배너 & 연기 궤적)
+    this.airplanesSystem = createFestivalAirplanesSystem();
+    this.scene.add(this.airplanesSystem.group);
   }
 
   /* 사실적인 태양 직사광 + 하늘 바운스 + 고해상도 크리스피 섀도우 라이팅 */
@@ -1443,7 +1460,7 @@ class TennisIslandCinematicViewer {
       }
     }
 
-    // 축제 랜드마크(대관람차/스테이지/등대) · 열기구 버너 · 폭죽 시간대 반응
+    // 축제 랜드마크(대관람차/스테이지/등대) · 열기구 버너 · 폭죽 · 유람선 · 비행기 항법등 시간대 반응
     if (this.festivalDecorations && this.festivalDecorations.setTimeOfDay) {
       this.festivalDecorations.setTimeOfDay(mode);
     }
@@ -1452,6 +1469,12 @@ class TennisIslandCinematicViewer {
     }
     if (this.fireworksSystem && this.fireworksSystem.setTimeOfDay) {
       this.fireworksSystem.setTimeOfDay(mode);
+    }
+    if (this.sailingBoatsSystem && this.sailingBoatsSystem.setTimeOfDay) {
+      this.sailingBoatsSystem.setTimeOfDay(mode);
+    }
+    if (this.airplanesSystem && this.airplanesSystem.setTimeOfDay) {
+      this.airplanesSystem.setTimeOfDay(mode);
     }
 
     // 4. 고휘도 LED 전구 머티리얼 발광 조율
@@ -1841,12 +1864,19 @@ class TennisIslandCinematicViewer {
       }
     }
 
-    // 3. 리조트 세일보트 잔물결 롤링/피칭
-    if (this.boatsGroup) {
-      this.boatsGroup.children.forEach((boat, i) => {
-        boat.position.y = -0.2 + Math.sin(elapsed * 1.8 + i * 2) * 0.25;
-        boat.rotation.z = Math.sin(elapsed * 1.2 + i * 1.5) * 0.04;
-      });
+    // 3. 바다 위를 항해하는 유람선·요트·스피드보트 & 정박 요트 업데이트
+    if (this.sailingBoatsSystem && this.sailingBoatsSystem.update) {
+      this.sailingBoatsSystem.update(elapsed);
+    }
+
+    // 3.5 하늘을 선회하는 축제 비행기 편대 (배너 펄럭임 & 연기 궤적)
+    if (this.airplanesSystem && this.airplanesSystem.update) {
+      this.airplanesSystem.update(elapsed, Math.min(delta, 0.05));
+    }
+
+    // 3.7 도로·광장·축제 파크를 걸어 다니는 축제 방문객들 업데이트
+    if (this.walkingVisitorsSystem && this.walkingVisitorsSystem.update) {
+      this.walkingVisitorsSystem.update(elapsed);
     }
 
     // 4. 알록달록 하늘 풍선 유유히 둥둥 부유

@@ -1785,7 +1785,7 @@ export function createResortPathwaysSystem() {
     curbMesh.receiveShadow = true;
     pathwaysGroup.add(curbMesh);
 
-    return { routeSampled, length };
+    return { routeSampled, length, curve };
   }
 
   const routesData = [
@@ -1803,8 +1803,11 @@ export function createResortPathwaysSystem() {
     { pts: [{ x: -105, z: 55 }, { x: -75, z: 105 }, { x: -20, z: 145 }, { x: 20, z: 158 }, { x: 54, z: 150 }], archAccent: null }
   ];
 
+  const routeCurves = [];
+
   routesData.forEach((route, rIdx) => {
-    const { routeSampled } = buildRibbonMesh(route.pts, 14.0);
+    const { routeSampled, curve, length } = buildRibbonMesh(route.pts, 14.0);
+    routeCurves.push({ curve, length });
 
     // 3대 메인 진입로 중간 지점에 축제 웰컴 아치 배치
     if (route.archAccent && routeSampled.length > 6) {
@@ -1934,6 +1937,7 @@ export function createResortPathwaysSystem() {
     fountainGlowMat,
     fountainWaterMat,
     roadsideTreePositions,
+    routeCurves,
     isPointOnRoad,
     update(elapsed) {
       // 분수대 물줄기 포물선 애니메이션
@@ -2642,18 +2646,72 @@ export function createLushFestivalVegetation(stadiumCenters = [], isRoadCollisio
 }
 
 /* =========================================================================
-   8. 유선형 리조트 럭셔리 세일링 요트 & 카타마란 선단 (Upgraded Boats)
+   8. 바다 위를 실제로 항해하는 유람선 · 럭셔리 세일링 요트 · 스피드보트 & 하얀 물보라 항적
 ========================================================================= */
+function createBoatWakeTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+
+  // 보트 뒤로 퍼져 나가는 사실적인 V자 하얀 물보라(Wake) 알파 텍스처
+  const grad = ctx.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0.0, 'rgba(255, 255, 255, 0.92)');
+  grad.addColorStop(0.35, 'rgba(230, 252, 255, 0.58)');
+  grad.addColorStop(0.75, 'rgba(180, 244, 255, 0.22)');
+  grad.addColorStop(1.0, 'rgba(180, 244, 255, 0.0)');
+
+  // 중앙 거품 꼬리
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(54, 4);
+  ctx.lineTo(74, 4);
+  ctx.lineTo(94, 250);
+  ctx.lineTo(34, 250);
+  ctx.closePath();
+  ctx.fill();
+
+  // 양쪽 V자 파도 날개
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.lineWidth = 8;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(56, 8);
+  ctx.quadraticCurveTo(34, 120, 10, 244);
+  ctx.moveTo(72, 8);
+  ctx.quadraticCurveTo(94, 120, 118, 244);
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export function createLuxuryBoatsGroup() {
+  const sys = createSailingBoatsSystem();
+  return sys.group;
+}
+
+export function createSailingBoatsSystem() {
   const boatsGroup = new THREE.Group();
-  boatsGroup.name = 'luxury_resort_boats';
+  boatsGroup.name = 'sailing_boats_system';
 
-  const hullMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.18, metalness: 0.08, clearcoat: 0.9 });
+  const glowTex = createGlowSpriteTexture();
+  const wakeTex = createBoatWakeTexture();
+
+  const hullMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.16, metalness: 0.08, clearcoat: 0.92 });
   const deckMat = new THREE.MeshStandardMaterial({ color: 0xc28e5a, roughness: 0.65 });
-  const cabinGlassMat = new THREE.MeshPhysicalMaterial({ color: 0x0a2540, roughness: 0.08, metalness: 0.4, clearcoat: 1.0 });
+  const cabinGlassMat = new THREE.MeshPhysicalMaterial({ color: 0x0a2540, roughness: 0.08, metalness: 0.45, clearcoat: 1.0 });
   const mastMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.25, metalness: 0.75 });
+  const goldTrimMat = new THREE.MeshStandardMaterial({ color: 0xffc300, roughness: 0.22, metalness: 0.78 });
+  const cabinLightMat = new THREE.MeshStandardMaterial({
+    color: 0xfff5d6,
+    emissive: 0xffcf60,
+    emissiveIntensity: 0.12,
+    roughness: 0.2
+  });
 
-  // 유선형 선체 지오메트리
+  // 유선형 세일보트 선체 (앞쪽이 +Z가 되도록 구성)
   const hullShape = new THREE.Shape();
   hullShape.moveTo(0, 10.5);
   hullShape.quadraticCurveTo(4.2, 4.5, 3.6, -7.5);
@@ -2672,38 +2730,48 @@ export function createLuxuryBoatsGroup() {
   // 삼각 돛 (메인세일 + 지브)
   const mainSailGeo = new THREE.BufferGeometry();
   mainSailGeo.setAttribute('position', new THREE.Float32BufferAttribute([
-    0, 0, 0,  0, 17.5, 0,  0, 1.5, -9.2
+    0, 0, 0,  0, 18.0, 0,  0, 1.5, -9.5
   ], 3));
   mainSailGeo.computeVertexNormals();
 
   const jibSailGeo = new THREE.BufferGeometry();
   jibSailGeo.setAttribute('position', new THREE.Float32BufferAttribute([
-    0, 1.5, 0.5,  0, 14.5, 0.5,  0, 2.0, 7.6
+    0, 1.5, 0.5,  0, 15.0, 0.5,  0, 2.0, 8.0
   ], 3));
   jibSailGeo.computeVertexNormals();
 
-  const boatSpecs = [
-    { x: -115, z: 430, rot: 0.65,  sailCol: 0xff3b5c, scale: 1.15 },
-    { x: 18,   z: 445, rot: -0.55, sailCol: 0x00b4d8, scale: 1.2 },
-    { x: -345, z: 345, rot: 0.45,  sailCol: 0xffbe0b, scale: 1.1 },
-    { x: 395,  z: -65, rot: -1.15, sailCol: 0xff6b35, scale: 1.25 },
-    { x: -95,  z: -435, rot: 2.05, sailCol: 0x06d6a0, scale: 1.15 },
-    { x: 265,  z: 365, rot: -2.2,  sailCol: 0x9b5de5, scale: 1.05 }
-  ];
+  const wakeMat = new THREE.MeshBasicMaterial({
+    map: wakeTex,
+    transparent: true,
+    opacity: 0.68,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  });
 
-  boatSpecs.forEach((bs) => {
+  const movingVessels = [];
+  const mooredBoats = [];
+  const vesselLights = [];
+
+  function addWakePlane(parent, w, len, zBack) {
+    const wake = new THREE.Mesh(new THREE.PlaneGeometry(w, len), wakeMat);
+    wake.rotation.x = -Math.PI / 2;
+    wake.rotation.z = Math.PI; // 좁은 쪽이 보트 선미(+Z 방향)에 붙도록
+    wake.position.set(0, 0.12, zBack);
+    parent.add(wake);
+    return wake;
+  }
+
+  function buildSailboat(accentCol, scale = 1.15, withWake = true) {
     const boat = new THREE.Group();
-
     const hull = new THREE.Mesh(hullGeo, hullMat);
     hull.position.y = 1.6;
     hull.castShadow = true;
     hull.receiveShadow = true;
     boat.add(hull);
 
-    // 스트라이프 선체 띠
     const stripe = new THREE.Mesh(
-      new THREE.BoxGeometry(7.6, 0.45, 13.5),
-      new THREE.MeshStandardMaterial({ color: bs.sailCol, roughness: 0.3 })
+      new THREE.BoxGeometry(7.6, 0.5, 13.5),
+      new THREE.MeshStandardMaterial({ color: accentCol, roughness: 0.3 })
     );
     stripe.position.set(0, 1.0, -0.5);
     boat.add(stripe);
@@ -2716,38 +2784,859 @@ export function createLuxuryBoatsGroup() {
     cabin.position.set(0, 2.8, -1.6);
     boat.add(cabin);
 
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 19.5, 8), mastMat);
-    mast.position.set(0, 11.2, 0.8);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 20.0, 8), mastMat);
+    mast.position.set(0, 11.4, 0.8);
     mast.castShadow = true;
     boat.add(mast);
 
-    const mainSailMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.55,
-      side: THREE.DoubleSide
-    });
-    const mainSail = new THREE.Mesh(mainSailGeo, mainSailMat);
+    const mainSail = new THREE.Mesh(
+      mainSailGeo,
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.52, side: THREE.DoubleSide })
+    );
     mainSail.position.set(0, 2.8, 0.6);
     mainSail.rotation.y = 0.14;
     mainSail.castShadow = true;
     boat.add(mainSail);
 
-    const jibMat = new THREE.MeshStandardMaterial({
-      color: bs.sailCol,
-      roughness: 0.5,
-      side: THREE.DoubleSide
-    });
-    const jib = new THREE.Mesh(jibSailGeo, jibMat);
+    const jib = new THREE.Mesh(
+      jibSailGeo,
+      new THREE.MeshStandardMaterial({ color: accentCol, roughness: 0.48, side: THREE.DoubleSide })
+    );
     jib.position.set(0, 2.8, 0.8);
     jib.rotation.y = -0.1;
     jib.castShadow = true;
     boat.add(jib);
 
-    boat.position.set(bs.x, -0.45, bs.z);
-    boat.rotation.y = bs.rot;
-    boat.scale.setScalar(bs.scale);
-    boatsGroup.add(boat);
+    // 마스트 상단 깃발 페넌트
+    const topFlag = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.2, 1.2),
+      new THREE.MeshStandardMaterial({ color: 0xffbe0b, roughness: 0.4, side: THREE.DoubleSide })
+    );
+    topFlag.position.set(0, 20.8, -1.2);
+    topFlag.rotation.y = Math.PI / 2;
+    boat.add(topFlag);
+
+    if (withWake) addWakePlane(boat, 12, 34, -22);
+    boat.scale.setScalar(scale);
+    return boat;
+  }
+
+  function buildSpeedboat(accentCol, scale = 1.0) {
+    const sb = new THREE.Group();
+    const hull = new THREE.Mesh(hullGeo, hullMat);
+    hull.scale.set(0.75, 0.72, 0.92);
+    hull.position.y = 1.2;
+    hull.castShadow = true;
+    sb.add(hull);
+
+    const racingStripe = new THREE.Mesh(
+      new THREE.BoxGeometry(5.8, 0.48, 12.2),
+      new THREE.MeshStandardMaterial({ color: accentCol, roughness: 0.22, metalness: 0.2 })
+    );
+    racingStripe.position.set(0, 0.95, -0.2);
+    sb.add(racingStripe);
+
+    const windshield = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.4, 3.2), cabinGlassMat);
+    windshield.position.set(0, 2.15, 0.8);
+    windshield.rotation.x = -0.35;
+    sb.add(windshield);
+
+    const spoiler = new THREE.Mesh(
+      new THREE.BoxGeometry(4.8, 0.35, 1.4),
+      new THREE.MeshStandardMaterial({ color: accentCol, roughness: 0.25 })
+    );
+    spoiler.position.set(0, 3.2, -4.5);
+    sb.add(spoiler);
+
+    // 스피드보트는 시원하고 긴 하얀 물보라 항적!
+    addWakePlane(sb, 14, 52, -31);
+    sb.scale.setScalar(scale);
+    return sb;
+  }
+
+  function buildFestivalCruiseFerry(accentCol, scale = 1.0) {
+    const ferry = new THREE.Group();
+    const hull = new THREE.Mesh(hullGeo, hullMat);
+    hull.scale.set(1.9, 1.6, 2.0);
+    hull.position.y = 2.6;
+    hull.castShadow = true;
+    hull.receiveShadow = true;
+    ferry.add(hull);
+
+    const band = new THREE.Mesh(
+      new THREE.BoxGeometry(14.2, 1.1, 29.0),
+      new THREE.MeshStandardMaterial({ color: accentCol, roughness: 0.28 })
+    );
+    band.position.set(0, 2.1, -1.5);
+    ferry.add(band);
+
+    // 1층 & 2층 선실 데크
+    const deck1 = new THREE.Mesh(new THREE.BoxGeometry(11.6, 4.2, 22.0), hullMat);
+    deck1.position.set(0, 5.2, -2.0);
+    deck1.castShadow = true;
+    ferry.add(deck1);
+
+    const winStrip1 = new THREE.Mesh(new THREE.BoxGeometry(11.9, 1.4, 19.0), cabinLightMat);
+    winStrip1.position.set(0, 5.4, -2.0);
+    ferry.add(winStrip1);
+
+    const deck2 = new THREE.Mesh(new THREE.BoxGeometry(9.4, 3.4, 15.0), hullMat);
+    deck2.position.set(0, 8.8, -1.2);
+    deck2.castShadow = true;
+    ferry.add(deck2);
+
+    const winStrip2 = new THREE.Mesh(new THREE.BoxGeometry(9.7, 1.2, 12.2), cabinGlassMat);
+    winStrip2.position.set(0, 9.0, -0.5);
+    ferry.add(winStrip2);
+
+    // 골드 펀넬(굴뚝) & 상부 축제 천막
+    const canopyTex = createStripedAwningTexture(accentCol === 0xe6194b ? '#e6194b' : '#0096c7', '#ffffff');
+    const sunDeckRoof = new THREE.Mesh(
+      new THREE.BoxGeometry(9.6, 0.4, 14.5),
+      new THREE.MeshStandardMaterial({ map: canopyTex, roughness: 0.4 })
+    );
+    sunDeckRoof.position.set(0, 11.4, -1.5);
+    sunDeckRoof.castShadow = true;
+    ferry.add(sunDeckRoof);
+
+    const funnel = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.5, 4.2, 12), goldTrimMat);
+    funnel.position.set(0, 12.6, -4.5);
+    funnel.castShadow = true;
+    ferry.add(funnel);
+
+    // 야간 선상 축제 글로우
+    const fGlowMat = new THREE.SpriteMaterial({
+      map: glowTex,
+      color: 0xffd573,
+      transparent: true,
+      opacity: 0.0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const fGlow = new THREE.Sprite(fGlowMat);
+    fGlow.position.set(0, 8.0, 0);
+    fGlow.scale.set(36, 36, 1);
+    ferry.add(fGlow);
+    vesselLights.push(fGlowMat);
+
+    addWakePlane(ferry, 22, 62, -46);
+    ferry.scale.setScalar(scale);
+    return ferry;
+  }
+
+  // ---- A. 북쪽·서쪽·동쪽 가시 해역을 실제로 항해하는 유람선 2척 (첫 화면에서도 바로 보이도록 시작 위상 최적화) ----
+  const ferryRoutes = [
+    {
+      // 북쪽 에메랄드 수평선 해역을 좌우로 가로질러 유유히 순항 (첫 화면 좌상단 바다에서 바로 보임!)
+      accent: 0xe6194b,
+      scale: 1.05,
+      speed: 0.020,
+      phase: 0.03,
+      curve: new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-340, -0.45, -515),
+        new THREE.Vector3(-80,  -0.45, -495),
+        new THREE.Vector3(195,  -0.45, -515),
+        new THREE.Vector3(490,  -0.45, -485),
+        new THREE.Vector3(590,  -0.45, -120),
+        new THREE.Vector3(540,  -0.45, 340),
+        new THREE.Vector3(110,  -0.45, 580),
+        new THREE.Vector3(-340, -0.45, 510),
+        new THREE.Vector3(-580, -0.45, 110),
+        new THREE.Vector3(-555, -0.45, -340)
+      ], true)
+    },
+    {
+      // 우상단~동쪽~남쪽 해안을 순항하는 제2 페스티벌 크루즈선 (첫 화면 우상단 바다에서 바로 보임!)
+      accent: 0x0096c7,
+      scale: 0.98,
+      speed: 0.018,
+      phase: 0.25,
+      curve: new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-530, -0.45, -70),
+        new THREE.Vector3(-320, -0.45, -490),
+        new THREE.Vector3(90,   -0.45, -555),
+        new THREE.Vector3(410,  -0.45, -505),
+        new THREE.Vector3(565,  -0.45, 70),
+        new THREE.Vector3(360,  -0.45, 480),
+        new THREE.Vector3(-120, -0.45, 560),
+        new THREE.Vector3(-495, -0.45, 390)
+      ], true)
+    }
+  ];
+
+  ferryRoutes.forEach((fr) => {
+    const mesh = buildFestivalCruiseFerry(fr.accent, fr.scale);
+    boatsGroup.add(mesh);
+    movingVessels.push({ mesh, curve: fr.curve, speed: fr.speed, phase: fr.phase, rollAmp: 0.025, baseY: -0.5 });
   });
 
-  return boatsGroup;
+  // ---- B. 섬과 부속섬 사이를 활기차게 항해하는 럭셔리 세일링 요트 6척 ----
+  const outerSeaCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-290, -0.45, -445),
+    new THREE.Vector3(0,    -0.45, -468),
+    new THREE.Vector3(245,  -0.45, -445),
+    new THREE.Vector3(515,  -0.45, -180),
+    new THREE.Vector3(485,  -0.45, 110),
+    new THREE.Vector3(320,  -0.45, 425),
+    new THREE.Vector3(-180, -0.45, 455),
+    new THREE.Vector3(-485, -0.45, 150),
+    new THREE.Vector3(-445, -0.45, -110)
+  ], true);
+
+  const sailSpecs = [
+    { col: 0xff2a5f, phase: 0.00, speed: 0.026, scale: 1.30 },
+    { col: 0xffbe0b, phase: 0.10, speed: 0.024, scale: 1.24 },
+    { col: 0x00c8ff, phase: 0.21, speed: 0.028, scale: 1.28 },
+    { col: 0x06d6a0, phase: 0.44, speed: 0.025, scale: 1.20 },
+    { col: 0xff6b35, phase: 0.68, speed: 0.027, scale: 1.26 },
+    { col: 0x9b5de5, phase: 0.90, speed: 0.026, scale: 1.24 }
+  ];
+
+  sailSpecs.forEach((ss) => {
+    const mesh = buildSailboat(ss.col, ss.scale, true);
+    boatsGroup.add(mesh);
+    movingVessels.push({ mesh, curve: outerSeaCurve, speed: ss.speed, phase: ss.phase, rollAmp: 0.055, baseY: -0.45 });
+  });
+
+  // ---- C. 하얀 물보라를 가르며 쾌속 질주하는 스포츠 스피드보트 4척 ----
+  const speedLaneNorth = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-340, -0.42, -415),
+    new THREE.Vector3(-120, -0.42, -455),
+    new THREE.Vector3(110,  -0.42, -445),
+    new THREE.Vector3(285,  -0.42, -485),
+    new THREE.Vector3(180,  -0.42, -595),
+    new THREE.Vector3(-180, -0.42, -590),
+    new THREE.Vector3(-380, -0.42, -510)
+  ], true);
+
+  const speedLaneWestEast = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-480, -0.42, -20),
+    new THREE.Vector3(-350, -0.42, -395),
+    new THREE.Vector3(180,  -0.42, -430),
+    new THREE.Vector3(495,  -0.42, -65),
+    new THREE.Vector3(410,  -0.42, 390),
+    new THREE.Vector3(-220, -0.42, 430)
+  ], true);
+
+  const speedSpecs = [
+    { col: 0xff2a5f, curve: speedLaneNorth,    phase: 0.02, speed: 0.062, scale: 1.22 },
+    { col: 0xffbe0b, curve: speedLaneNorth,    phase: 0.36, speed: 0.058, scale: 1.18 },
+    { col: 0x00e5ff, curve: speedLaneWestEast, phase: 0.14, speed: 0.056, scale: 1.20 },
+    { col: 0xff6b35, curve: speedLaneWestEast, phase: 0.29, speed: 0.060, scale: 1.16 }
+  ];
+
+  speedSpecs.forEach((sp) => {
+    const mesh = buildSpeedboat(sp.col, sp.scale);
+    boatsGroup.add(mesh);
+    movingVessels.push({ mesh, curve: sp.curve, speed: sp.speed, phase: sp.phase, rollAmp: 0.075, baseY: -0.42 });
+  });
+
+  // ---- D. 남쪽 마리나 부두에 정박해 흔들리는 요트 3척 ----
+  const mooredSpecs = [
+    { x: -82, z: 410, rot: 0.45,  col: 0xff3b5c, scale: 1.05 },
+    { x: -12, z: 418, rot: -0.35, col: 0x00b4d8, scale: 1.08 },
+    { x: 25,  z: 405, rot: -0.75, col: 0xffbe0b, scale: 1.0 }
+  ];
+  mooredSpecs.forEach((ms) => {
+    const b = buildSailboat(ms.col, ms.scale, false);
+    b.position.set(ms.x, -0.45, ms.z);
+    b.rotation.y = ms.rot;
+    boatsGroup.add(b);
+    mooredBoats.push(b);
+  });
+
+  const tmpPos = new THREE.Vector3();
+  const tmpTan = new THREE.Vector3();
+
+  return {
+    group: boatsGroup,
+    update(elapsed) {
+      movingVessels.forEach((v, idx) => {
+        const u = (elapsed * v.speed + v.phase) % 1.0;
+        v.curve.getPointAt(u, tmpPos);
+        v.curve.getTangentAt(u, tmpTan);
+        v.mesh.position.set(tmpPos.x, v.baseY + Math.sin(elapsed * 2.2 + idx * 1.7) * 0.26, tmpPos.z);
+        v.mesh.rotation.y = Math.atan2(tmpTan.x, tmpTan.z);
+        v.mesh.rotation.z = Math.sin(elapsed * 1.8 + idx * 1.3) * v.rollAmp;
+        v.mesh.rotation.x = Math.cos(elapsed * 2.1 + idx) * (v.rollAmp * 0.45);
+      });
+      mooredBoats.forEach((b, i) => {
+        b.position.y = -0.45 + Math.sin(elapsed * 1.8 + i * 2.1) * 0.22;
+        b.rotation.z = Math.sin(elapsed * 1.25 + i * 1.4) * 0.045;
+      });
+    },
+    setTimeOfDay(mode) {
+      const isNight = mode === 'night';
+      const isSunset = mode === 'sunset';
+      cabinLightMat.emissiveIntensity = isNight ? 2.2 : isSunset ? 1.1 : 0.1;
+      vesselLights.forEach((m) => {
+        m.opacity = isNight ? 0.85 : isSunset ? 0.42 : 0.0;
+      });
+    }
+  };
+}
+
+/* =========================================================================
+   9. 하늘을 선회하는 축제 프로펠러 비행기 편대 (배너 현수막 + 스카이 연기 궤적)
+========================================================================= */
+function createSkyBannerTexture(text, bgColor, accentColor) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+
+  // 선명한 축제 배너 배경
+  ctx.fillStyle = bgColor;
+  ctx.fillRect(0, 0, 512, 128);
+
+  // 상하단 골드/화이트 포인트 테두리
+  ctx.fillStyle = accentColor;
+  ctx.fillRect(0, 0, 512, 14);
+  ctx.fillRect(0, 114, 512, 14);
+
+  // 양 끝 축제 별 장식
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 44px Pretendard, Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+  ctx.shadowBlur = 6;
+  ctx.fillText(text, 256, 66);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+export function createFestivalAirplanesSystem() {
+  const group = new THREE.Group();
+  group.name = 'festival_airplanes_system';
+
+  const glowTex = createGlowSpriteTexture();
+  const planes = [];
+  const navGlowMats = [];
+
+  const whiteMetalMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.2, metalness: 0.25, clearcoat: 0.8 });
+  const canopyMat = new THREE.MeshPhysicalMaterial({ color: 0x0c4a6e, roughness: 0.08, metalness: 0.45, clearcoat: 1.0 });
+  const propMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.3, metalness: 0.7 });
+  const propDiscMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.32,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+
+  function buildPropellerPlane(primaryCol, stripeCol, bannerText) {
+    const plane = new THREE.Group();
+    const paintMat = new THREE.MeshPhysicalMaterial({
+      color: primaryCol,
+      roughness: 0.22,
+      metalness: 0.18,
+      clearcoat: 0.9
+    });
+    const stripeMat = new THREE.MeshStandardMaterial({ color: stripeCol, roughness: 0.25, metalness: 0.3 });
+
+    // 1. 유선형 동체 (+Z가 전방 노즈)
+    const fuselage = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 0.75, 16.5, 14), paintMat);
+    fuselage.rotation.x = Math.PI / 2;
+    fuselage.castShadow = true;
+    plane.add(fuselage);
+
+    // 노즈 콘
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(1.5, 3.2, 14), stripeMat);
+    nose.rotation.x = Math.PI / 2;
+    nose.position.z = 9.8;
+    plane.add(nose);
+
+    // 유리 콕핏 캐노피
+    const cockpit = new THREE.Mesh(new THREE.SphereGeometry(1.45, 14, 10), canopyMat);
+    cockpit.scale.set(0.92, 0.72, 1.9);
+    cockpit.position.set(0, 1.15, 2.2);
+    plane.add(cockpit);
+
+    // 2. 메인 날개 (와이드 하이윙 + 스트라이프 팁)
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(22.5, 0.42, 3.6), whiteMetalMat);
+    wing.position.set(0, 1.35, 2.0);
+    wing.castShadow = true;
+    plane.add(wing);
+
+    const wingAccent = new THREE.Mesh(new THREE.BoxGeometry(22.7, 0.48, 1.1), paintMat);
+    wingAccent.position.set(0, 1.36, 2.8);
+    plane.add(wingAccent);
+
+    // 날개 지지 스트럿
+    const strutGeo = new THREE.CylinderGeometry(0.12, 0.12, 5.2, 6);
+    [-1, 1].forEach((side) => {
+      const strut = new THREE.Mesh(strutGeo, stripeMat);
+      strut.position.set(side * 3.4, 0.35, 2.0);
+      strut.rotation.z = side * 0.95;
+      plane.add(strut);
+    });
+
+    // 3. 꼬리 수직/수평 미익
+    const tailV = new THREE.Mesh(new THREE.BoxGeometry(0.35, 3.8, 3.2), paintMat);
+    tailV.position.set(0, 1.9, -7.2);
+    tailV.rotation.x = -0.22;
+    plane.add(tailV);
+
+    const tailH = new THREE.Mesh(new THREE.BoxGeometry(7.8, 0.3, 2.1), whiteMetalMat);
+    tailH.position.set(0, 0.55, -7.3);
+    plane.add(tailH);
+
+    // 4. 고속 회전 프로펠러 그룹
+    const propeller = new THREE.Group();
+    propeller.position.set(0, 0, 11.4);
+    const blade1 = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.42, 0.16), propMat);
+    const blade2 = new THREE.Mesh(new THREE.BoxGeometry(0.42, 5.6, 0.16), propMat);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(2.85, 20), propDiscMat);
+    propeller.add(blade1, blade2, disc);
+    plane.add(propeller);
+
+    // 5. 날개 끝 항법등 (좌: 빨강, 우: 초록)
+    [
+      { x: -11.3, col: 0xff2a55 },
+      { x:  11.3, col: 0x00ff88 }
+    ].forEach((nl) => {
+      const nMat = new THREE.SpriteMaterial({
+        map: glowTex,
+        color: nl.col,
+        transparent: true,
+        opacity: 0.35,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const sp = new THREE.Sprite(nMat);
+      sp.position.set(nl.x, 1.35, 2.2);
+      sp.scale.set(6.5, 6.5, 1);
+      plane.add(sp);
+      navGlowMats.push(nMat);
+    });
+
+    // 6. 비행기 뒤로 나부끼는 축제 스카이 배너 현수막!
+    let bannerGeo = null;
+    let bannerBaseX = null;
+    if (bannerText) {
+      const towRope = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.06, 12.0, 5),
+        new THREE.MeshBasicMaterial({ color: 0xffffff })
+      );
+      towRope.rotation.x = Math.PI / 2;
+      towRope.position.set(0, 0, -14.2);
+      plane.add(towRope);
+
+      bannerGeo = new THREE.PlaneGeometry(34, 7.6, 14, 2);
+      // 배너가 Z축(-20 ~ -54)으로 길게 이어지도록 회전
+      bannerGeo.rotateY(Math.PI / 2);
+      bannerBaseX = new Float32Array(bannerGeo.attributes.position.count);
+      for (let i = 0; i < bannerBaseX.length; i++) {
+        bannerBaseX[i] = bannerGeo.attributes.position.getX(i);
+      }
+      const bTex = createSkyBannerTexture(bannerText, primaryCol === 0xe6194b ? '#e6194b' : '#0088cc', '#ffd166');
+      const bMat = new THREE.MeshStandardMaterial({
+        map: bTex,
+        roughness: 0.42,
+        metalness: 0.04,
+        emissive: 0xffffff,
+        emissiveMap: bTex,
+        emissiveIntensity: 0.18,
+        side: THREE.DoubleSide
+      });
+      const bannerMesh = new THREE.Mesh(bannerGeo, bMat);
+      bannerMesh.position.set(0, 0, -37.2);
+      plane.add(bannerMesh);
+    }
+
+    // 7. 부드럽게 이어지는 에어쇼 하얀 구름 연기 궤적(Soft Feather Smoke Ribbon) 풀
+    const PUFF_COUNT = 54;
+    const puffs = [];
+    for (let i = 0; i < PUFF_COUNT; i++) {
+      const sMat = new THREE.SpriteMaterial({
+        map: glowTex,
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false
+      });
+      const p = new THREE.Sprite(sMat);
+      p.visible = false;
+      group.add(p);
+      puffs.push({ mesh: p, mat: sMat, age: i * 0.06, maxAge: 2.6, active: false });
+    }
+
+    return { mesh: plane, propeller, bannerGeo, bannerBaseX, puffs, puffCursor: 0, puffTimer: 0 };
+  }
+
+  // 3대의 축제 비행기 편대 (오프닝 뷰에서 항상 1~2대가 상공을 가르는 활기찬 연출)
+  const planeConfigs = [
+    {
+      // 1호기: 중앙 상공·경기장 위를 넓게 선회하는 레드 페스티벌 배너 비행기
+      primary: 0xe6194b, stripe: 0xffd166, banner: '★ VR SUPER SPORTS ★',
+      cx: -25, cz: -70, rx: 285, rz: 195, alt: 126, altWave: 10,
+      speed: 0.21, phase: 2.35, dir: 1, scale: 1.08
+    },
+    {
+      // 2호기: 해안선과 부속 섬 위를 선회하는 시안 페스티벌 배너 비행기
+      primary: 0x0096c7, stripe: 0xffbe0b, banner: '☀ FESTIVAL ISLAND ☀',
+      cx: 15, cz: -120, rx: 365, rz: 255, alt: 112, altWave: 8,
+      speed: 0.17, phase: 5.55, dir: -1, scale: 1.02
+    },
+    {
+      // 3호기: 높은 하늘에서 하얀 에어쇼 연기를 그리며 나는 골드 곡예 비행기
+      primary: 0xff9f1c, stripe: 0x0077b6, banner: null,
+      cx: -10, cz: 10, rx: 215, rz: 165, alt: 152, altWave: 14,
+      speed: 0.27, phase: 0.85, dir: 1, scale: 0.92
+    }
+  ];
+
+  planeConfigs.forEach((cfg) => {
+    const built = buildPropellerPlane(cfg.primary, cfg.stripe, cfg.banner);
+    built.mesh.scale.setScalar(cfg.scale);
+    group.add(built.mesh);
+    planes.push({ ...built, cfg });
+  });
+
+  const posNow = new THREE.Vector3();
+  const posNext = new THREE.Vector3();
+
+  function sampleFlightPos(cfg, angle, out) {
+    out.set(
+      cfg.cx + Math.cos(angle) * cfg.rx,
+      cfg.alt + Math.sin(angle * 2.0) * cfg.altWave,
+      cfg.cz + Math.sin(angle) * cfg.rz
+    );
+  }
+
+  return {
+    group,
+    update(elapsed, delta) {
+      planes.forEach((p, idx) => {
+        const c = p.cfg;
+        const ang = c.phase + elapsed * c.speed * c.dir;
+        sampleFlightPos(c, ang, posNow);
+        sampleFlightPos(c, ang + 0.04 * c.dir, posNext);
+
+        p.mesh.position.copy(posNow);
+        p.mesh.lookAt(posNext);
+        // 자연스러운 선회 뱅킹(기울기)
+        p.mesh.rotateZ(-0.28 * c.dir);
+
+        // 고속 프로펠러 회전
+        p.propeller.rotation.z = elapsed * 36.0 + idx;
+
+        // 배너 현수막 펄럭임 애니메이션
+        if (p.bannerGeo && p.bannerBaseX) {
+          const posAttr = p.bannerGeo.attributes.position;
+          for (let i = 0; i < posAttr.count; i++) {
+            const zLocal = posAttr.getZ(i); // +17(앞쪽) ~ -17(뒤쪽)
+            const distFromFront = (17.0 - zLocal) / 34.0;
+            const wave = Math.sin(elapsed * 8.5 - distFromFront * 7.5 + idx) * (0.3 + distFromFront * 1.45);
+            posAttr.setX(i, p.bannerBaseX[i] + wave);
+          }
+          posAttr.needsUpdate = true;
+        }
+
+        // 부드럽게 이어지는 하얀 스카이 연기 궤적(Soft Smoke Ribbon) 생성 & 확산
+        p.puffTimer += delta;
+        if (p.puffTimer >= 0.045) {
+          p.puffTimer = 0;
+          const pf = p.puffs[p.puffCursor];
+          p.puffCursor = (p.puffCursor + 1) % p.puffs.length;
+          const tailOffset = new THREE.Vector3(0, 0, -9.2).applyQuaternion(p.mesh.quaternion);
+          pf.mesh.position.copy(posNow).add(tailOffset);
+          pf.mesh.scale.set(4.2, 4.2, 1);
+          pf.age = 0;
+          pf.active = true;
+          pf.mesh.visible = true;
+        }
+
+        p.puffs.forEach((pf) => {
+          if (!pf.active) return;
+          pf.age += delta;
+          const t = pf.age / pf.maxAge;
+          if (t >= 1.0) {
+            pf.active = false;
+            pf.mesh.visible = false;
+          } else {
+            const s = 4.2 + t * 11.5;
+            pf.mesh.scale.set(s, s, 1);
+            pf.mat.opacity = (1.0 - t) * (1.0 - t) * 0.36;
+          }
+        });
+      });
+    },
+    setTimeOfDay(mode) {
+      const isNight = mode === 'night';
+      const isSunset = mode === 'sunset';
+      navGlowMats.forEach((m) => {
+        m.opacity = isNight ? 0.95 : isSunset ? 0.65 : 0.25;
+      });
+    }
+  };
+}
+
+/* =========================================================================
+   10. 도로·중앙 광장·축제 파크를 활기차게 걸어 다니는 리조트 축제 방문객들 (96명)
+========================================================================= */
+export function createWalkingVisitorsSystem(routeCurves = [], getTerrainHeight = null) {
+  const group = new THREE.Group();
+  group.name = 'festival_walking_visitors';
+
+  // 공용 경량 지오메트리 (96명 60fps 고성능 렌더링)
+  const headGeo = new THREE.SphereGeometry(0.62, 10, 8);
+  const torsoGeo = new THREE.CylinderGeometry(0.52, 0.68, 1.55, 8);
+  const limbGeo = new THREE.CylinderGeometry(0.18, 0.16, 1.15, 6);
+  limbGeo.translate(0, -0.55, 0);
+  const armGeo = new THREE.CylinderGeometry(0.15, 0.13, 1.05, 6);
+  armGeo.translate(0, -0.45, 0);
+  const hatBrimGeo = new THREE.CylinderGeometry(0.95, 0.95, 0.12, 10);
+  const hatTopGeo = new THREE.CylinderGeometry(0.52, 0.6, 0.45, 10);
+  const miniBalloonGeo = new THREE.SphereGeometry(0.62, 10, 8);
+  miniBalloonGeo.scale(1.0, 1.2, 1.0);
+  const miniStringGeo = new THREE.CylinderGeometry(0.03, 0.03, 2.2, 4);
+
+  const skinMats = [0xffdfc4, 0xf0c097, 0xd89c6c, 0xffe5cc].map(
+    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.65 })
+  );
+  const shirtMats = [
+    0xff2a5f, 0x00b4d8, 0xffbe0b, 0x06d6a0, 0xff6b35,
+    0x8338ec, 0xffffff, 0x3a86ff, 0xff5c8a, 0x2ec4b6
+  ].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 }));
+  const pantsMats = [0x1e3a5f, 0x2b3a4a, 0xf5ebe0, 0x3d405b, 0x0077b6].map(
+    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.72 })
+  );
+  const hatMats = [0xffe066, 0xffffff, 0xff4d6d, 0x00b4d8, 0xff9f1c].map(
+    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 })
+  );
+  const hairMats = [0x221b18, 0x5c3a21, 0x8d5524, 0xd4a359].map(
+    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.78 })
+  );
+  const balloonMats = [0xff2a5f, 0xffbe0b, 0x00d4ff, 0x06d6a0, 0xff6b35, 0x9b5de5].map(
+    (c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.16, clearcoat: 0.9 })
+  );
+  const whiteStrMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+  const walkers = [];
+
+  function createVisitorMesh(idx) {
+    const person = new THREE.Group();
+
+    const skinM = skinMats[idx % skinMats.length];
+    const shirtM = shirtMats[(idx * 3) % shirtMats.length];
+    const pantsM = pantsMats[(idx * 5) % pantsMats.length];
+
+    // 상체
+    const torso = new THREE.Mesh(torsoGeo, shirtM);
+    torso.position.y = 1.95;
+    torso.castShadow = true;
+    person.add(torso);
+
+    // 머리
+    const head = new THREE.Mesh(headGeo, skinM);
+    head.position.y = 3.25;
+    head.castShadow = true;
+    person.add(head);
+
+    // 모자 또는 헤어 캡
+    if (idx % 2 === 0) {
+      const hm = hatMats[idx % hatMats.length];
+      const brim = new THREE.Mesh(hatBrimGeo, hm);
+      brim.position.y = 3.68;
+      const top = new THREE.Mesh(hatTopGeo, hm);
+      top.position.y = 3.92;
+      person.add(brim, top);
+    } else {
+      const hair = new THREE.Mesh(headGeo, hairMats[idx % hairMats.length]);
+      hair.scale.set(1.06, 0.85, 1.06);
+      hair.position.set(0, 3.42, -0.08);
+      person.add(hair);
+    }
+
+    // 관절 다리 (걷기 애니메이션)
+    const leftLeg = new THREE.Mesh(limbGeo, pantsM);
+    leftLeg.position.set(-0.26, 1.22, 0);
+    leftLeg.castShadow = true;
+    const rightLeg = new THREE.Mesh(limbGeo, pantsM);
+    rightLeg.position.set(0.26, 1.22, 0);
+    rightLeg.castShadow = true;
+    person.add(leftLeg, rightLeg);
+
+    // 관절 팔
+    const leftArm = new THREE.Mesh(armGeo, shirtM);
+    leftArm.position.set(-0.68, 2.52, 0);
+    const rightArm = new THREE.Mesh(armGeo, shirtM);
+    rightArm.position.set(0.68, 2.52, 0);
+    person.add(leftArm, rightArm);
+
+    // 약 25% 방문객은 손에 알록달록한 축제 풍선을 들고 다님!
+    if (idx % 4 === 0) {
+      const bStr = new THREE.Mesh(miniStringGeo, whiteStrMat);
+      bStr.position.set(0, 0.65, 0.25);
+      const bMesh = new THREE.Mesh(miniBalloonGeo, balloonMats[idx % balloonMats.length]);
+      bMesh.position.set(0, 2.0, 0.25);
+      rightArm.add(bStr, bMesh);
+    }
+
+    const scale = 0.88 + (idx % 4) * 0.08;
+    person.scale.setScalar(scale);
+    return { mesh: person, leftLeg, rightLeg, leftArm, rightArm };
+  }
+
+  let vIdx = 0;
+
+  // ---- A. 6개 축제 연결 도로를 양방향으로 활보하는 방문객 54명 ----
+  routeCurves.forEach((rc, rIdx) => {
+    const countOnRoad = rIdx < 3 ? 8 : 10;
+    for (let k = 0; k < countOnRoad; k++) {
+      const actor = createVisitorMesh(vIdx);
+      group.add(actor.mesh);
+      const dir = k % 2 === 0 ? 1 : -1;
+      // 도로 양쪽 보행자 레인으로 자연스럽게 분산
+      const laneOffset = dir * (1.8 + (k % 3) * 1.15);
+      walkers.push({
+        type: 'road',
+        ...actor,
+        curve: rc.curve,
+        length: rc.length,
+        u0: (k / countOnRoad + (rIdx * 0.13)) % 1.0,
+        dir,
+        laneOffset,
+        speed: (6.2 + (vIdx % 5) * 0.95) / Math.max(40, rc.length),
+        walkFreq: 7.2 + (vIdx % 4) * 0.8,
+        phase: vIdx * 1.1
+      });
+      vIdx++;
+    }
+  });
+
+  // ---- B. 중앙 분수 축제 광장 & 마켓 부스를 거니는 방문객 24명 ----
+  for (let k = 0; k < 24; k++) {
+    const actor = createVisitorMesh(vIdx);
+    group.add(actor.mesh);
+    const dir = k % 2 === 0 ? 1 : -1;
+    const radius = 15.2 + (k % 6) * 2.25;
+    walkers.push({
+      type: 'circle',
+      ...actor,
+      cx: 0,
+      cz: 0,
+      radius,
+      baseY: 0.52,
+      ang0: (k / 24) * Math.PI * 2,
+      angSpeed: (dir * (5.2 + (k % 4) * 0.7)) / radius,
+      walkFreq: 6.8 + (k % 3) * 0.7,
+      phase: vIdx * 0.9
+    });
+    vIdx++;
+  }
+
+  // ---- C. 대관람차 파크 & 빅탑 음악 스테이지 주변 축제 관람객 18명 ----
+  // 대관람차 둘레 산책객 8명
+  for (let k = 0; k < 8; k++) {
+    const actor = createVisitorMesh(vIdx);
+    group.add(actor.mesh);
+    const dir = k % 2 === 0 ? 1 : -1;
+    const radius = 18.5 + (k % 3) * 2.6;
+    walkers.push({
+      type: 'circle',
+      ...actor,
+      cx: -105,
+      cz: 208,
+      radius,
+      baseY: null,
+      ang0: (k / 8) * Math.PI * 2,
+      angSpeed: (dir * 4.8) / radius,
+      walkFreq: 6.5,
+      phase: vIdx * 1.2
+    });
+    vIdx++;
+  }
+
+  // 서커스 뮤직 스테이지 앞에서 환호하며 춤추고 돌아다니는 관객 10명
+  for (let k = 0; k < 10; k++) {
+    const actor = createVisitorMesh(vIdx);
+    group.add(actor.mesh);
+    const a = (k / 10) * Math.PI * 2;
+    const rad = 18.2 + (k % 3) * 2.4;
+    const px = -6 + Math.cos(a) * rad;
+    const pz = 202 + Math.sin(a) * rad;
+    const py = getTerrainHeight ? getTerrainHeight(px, pz) : 0.0;
+    actor.mesh.position.set(px, py, pz);
+    actor.mesh.lookAt(-6, py, 202);
+    walkers.push({
+      type: 'cheer',
+      ...actor,
+      baseY: py,
+      walkFreq: 5.5 + (k % 4) * 0.8,
+      phase: vIdx * 0.85
+    });
+    vIdx++;
+  }
+
+  const pt = new THREE.Vector3();
+  const tan = new THREE.Vector3();
+
+  return {
+    group,
+    update(elapsed) {
+      walkers.forEach((w) => {
+        if (w.type === 'road') {
+          // 왕복(핑퐁) 순환으로 도로 양 끝에서 자연스럽게 되돌아옴
+          const raw = (w.u0 + elapsed * w.speed * w.dir) % 2.0;
+          const wrapped = raw < 0 ? raw + 2.0 : raw;
+          let u, moveSign;
+          if (wrapped <= 1.0) {
+            u = wrapped;
+            moveSign = 1;
+          } else {
+            u = 2.0 - wrapped;
+            moveSign = -1;
+          }
+          u = THREE.MathUtils.clamp(u, 0.02, 0.98);
+          w.curve.getPointAt(u, pt);
+          w.curve.getTangentAt(u, tan);
+
+          const nx = -tan.z;
+          const nz = tan.x;
+          const px = pt.x + nx * (w.laneOffset * moveSign);
+          const pz = pt.z + nz * (w.laneOffset * moveSign);
+          const bounce = Math.abs(Math.sin(elapsed * w.walkFreq + w.phase)) * 0.24;
+
+          w.mesh.position.set(px, 0.30 + bounce, pz);
+          w.mesh.rotation.y = Math.atan2(tan.x * moveSign, tan.z * moveSign);
+
+          const swing = Math.sin(elapsed * w.walkFreq + w.phase) * 0.62;
+          w.leftLeg.rotation.x = swing;
+          w.rightLeg.rotation.x = -swing;
+          w.leftArm.rotation.x = -swing * 0.75;
+          w.rightArm.rotation.x = swing * 0.75;
+        } else if (w.type === 'circle') {
+          const ang = w.ang0 + elapsed * w.angSpeed;
+          const px = w.cx + Math.cos(ang) * w.radius;
+          const pz = w.cz + Math.sin(ang) * w.radius;
+          const groundY = w.baseY !== null ? w.baseY : (getTerrainHeight ? getTerrainHeight(px, pz) : 0.0);
+          const bounce = Math.abs(Math.sin(elapsed * w.walkFreq + w.phase)) * 0.22;
+
+          w.mesh.position.set(px, groundY + bounce, pz);
+          const dirSign = w.angSpeed >= 0 ? 1 : -1;
+          const tx = -Math.sin(ang) * dirSign;
+          const tz = Math.cos(ang) * dirSign;
+          w.mesh.rotation.y = Math.atan2(tx, tz);
+
+          const swing = Math.sin(elapsed * w.walkFreq + w.phase) * 0.58;
+          w.leftLeg.rotation.x = swing;
+          w.rightLeg.rotation.x = -swing;
+          w.leftArm.rotation.x = -swing * 0.7;
+          w.rightArm.rotation.x = swing * 0.7;
+        } else if (w.type === 'cheer') {
+          const hop = Math.max(0, Math.sin(elapsed * w.walkFreq + w.phase)) * 0.55;
+          w.mesh.position.y = w.baseY + hop;
+          const wave = Math.sin(elapsed * (w.walkFreq * 1.4) + w.phase);
+          w.leftArm.rotation.x = -2.4 + wave * 0.45;
+          w.rightArm.rotation.x = -2.4 - wave * 0.45;
+        }
+      });
+    }
+  };
 }
